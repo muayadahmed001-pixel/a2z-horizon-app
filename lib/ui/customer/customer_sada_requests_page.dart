@@ -12,6 +12,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 
 class CustomerSadaRequestsPage extends StatefulWidget {
   const CustomerSadaRequestsPage({super.key});
@@ -254,7 +255,11 @@ class _CustomerSadaRequestsPageState extends State<CustomerSadaRequestsPage> {
             ),
             Expanded(
               child: _loading
-                  ? const LoadingView()
+                  // v16.46.3: هيكل قائمة بدل الدوار (بطاقات المطالبات معروفة الشكل)
+                  ? const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
+                      child: A2ZSkeletonList(count: 3),
+                    )
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView(

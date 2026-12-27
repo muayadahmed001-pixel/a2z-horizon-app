@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 
 /// رسالة خطأ ودية: يعرض نص الاستثناء فقط إذا كان رسالة نظام عربية، وإلا رسالة عامة
 String _friendlyError(Object e, {String fallback = 'تعذر إتمام العملية — حاول مرة أخرى'}) {
@@ -269,7 +270,11 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
           ],
         ),
         body: _isLoading
-            ? const Center(child: CircularProgressIndicator())
+            // v16.46.3: هيكل قائمة بدل الدوار (بطاقات المجموعات معروفة الشكل)
+            ? const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+                child: A2ZSkeletonList(count: 3),
+              )
             : RefreshIndicator(
                 onRefresh: _loadData,
                 child: ListView(
@@ -393,8 +398,9 @@ class _CustomerFamilyPocketsViewState extends State<CustomerFamilyPocketsView> {
 
   // كرت المجموعة العائلية
   Widget _buildGroupCard(FamilyGroup g) {
-    final app = context.watch<AppState>();
-    final me = app.me;
+    // v16.46.3 (أداء): البطاقة تقرأ me فقط — select يعيد بناءها عند تغيّر
+    // المستخدم لا عند كل notifyListeners (سلة/أرصدة/استطلاع) كما كان watch يفعل
+    final me = context.select<AppState, User?>((s) => s.me);
     final isHead = me != null && g.headUserId == me.id;
     final members = _membersMap[g.id] ?? [];
     final isAddingThis = _activeAddMemberGroupId == g.id;

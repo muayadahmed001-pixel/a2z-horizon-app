@@ -14,3 +14,11 @@ pubspec_overrides.yaml
 *.iml
 .DS_Store
 a2z-horizon-app/
+
+# v16.46.3 (AgentShield): لا بيانات اعتماد ولا مفاتيح توقيع في المستودع
+.env
+.env.*
+*.jks
+*.keystore
+key.properties
+android/key.properties

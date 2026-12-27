@@ -12,6 +12,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 import '../common/sheets.dart';
 // v16.21 (واجهات العميل): تبويب «قسائم 🎁» في مكافآتي — بطاقات ومسح المطالبة من صفحة القسائم
 import 'vouchers_page.dart';
@@ -1243,8 +1244,8 @@ class _SettlementSheet extends StatelessWidget {
               height: 68,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const A2Z.gold.withValues(alpha: 0.18),
-                border: Border.all(color: const A2Z.gold, width: 2),
+                color: A2Z.gold.withValues(alpha: 0.18),
+                border: Border.all(color: A2Z.gold, width: 2),
               ),
               alignment: Alignment.center,
               child: const Icon(Icons.hourglass_top_rounded, size: 32, color: A2Z.gold),
@@ -1440,7 +1441,11 @@ class LedgerPage extends StatelessWidget {
               );
           }
           if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-            return const LoadingView();
+            // v16.46.3: هيكل قائمة بدل الدوار — سجل القيود صفوف معروفة الشكل
+            return const Padding(
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
+              child: A2ZSkeletonList(count: 5),
+            );
           }
           final entries = snap.data ?? [];
           if (entries.isEmpty) {
@@ -2276,7 +2281,11 @@ class _ConsentsPageState extends State<ConsentsPage> {
             }
             if (snap.connectionState == ConnectionState.waiting &&
                 !snap.hasData) {
-              return const LoadingView();
+              // v16.46.3: هيكل قائمة بدل الدوار — الموافقات بطاقات معروفة الشكل
+              return const Padding(
+                padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
+                child: A2ZSkeletonList(count: 3),
+              );
             }
             final list = snap.data ?? [];
             final pending = list.where((c) => c.status == 'PENDING').toList();

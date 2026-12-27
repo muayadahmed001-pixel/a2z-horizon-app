@@ -18,6 +18,11 @@ Future<void> main() async {
   runApp(const A2ZApp());
 }
 
+/// لقطة الحالة التي يعتمد عليها جذر التطبيق فعلاً: تسجيل الدخول، قفل البصمة،
+/// والوضع الليلي. الخانات الأخرى (أرصدة، إشعارات، استطلاع كل ٢٥ ث…) تُحدَّث
+/// الشاشات المشاهدة لها وحدها ولا تُعيد بناء MaterialApp.
+typedef _RootSnapshot = ({bool logged, bool lock, bool night});
+
 class A2ZApp extends StatelessWidget {
   /// [appState] للاختبارات فقط: يسمح برفع التطبيق الحقيقي على حالة معزولة
   /// (قاعدة بيانات اختبار) بدل إنشاء الحالة الافتراضية وتشغيل bootstrap.
@@ -25,20 +30,33 @@ class A2ZApp extends StatelessWidget {
 
   final AppState? appState;
 
+  // v16.46.3 (PERF-ROLES): الثيمات تُبنى مرة واحدة — كانت A2Z.theme() و
+  // A2Z.darkTheme() تُنشئان ThemeData جديداً مع كل notify (كل حركة + الاستطلاع
+  // كل ٢٥ ث) فيُعاد تحليل الثيم في كامل الشجرة. هوية الثابت تمنع ذلك.
+  static final ThemeData _lightTheme = A2Z.theme();
+  static final ThemeData _darkTheme = A2Z.darkTheme();
+
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => appState ?? (AppState()..bootstrap()),
-      child: Consumer<AppState>(
-        builder: (context, app, _) {
-          final logged = app.me != null;
+      // v16.46.3 (PERF-ROLES): كان Consumer<AppState> يعيد بناء MaterialApp
+      // بأكمله عند كل notifyListeners (٣٢ موضعاً في AppState — الاستطلاع كل
+      // ٢٥ ث، كل ضغطة، كل مزامنة). الآن Selector على لقطة من ثلاث خانات فقط
+      // (سجّل الدخول؟ قفل معلّق؟ وضع ليلي؟) بمساواة بنيوية للسجل — فلا يُعاد
+      // بناء الجذر إلا عند تغيّر إحداها. الشاشات المشاهدة للحالة (watch) تبقى
+      // محدَّثة كالمعتاد عبر provider لأن التغيير يصلها مباشرة.
+      child: Selector<AppState, _RootSnapshot>(
+        selector: (_, AppState s) =>
+            (logged: s.me != null, lock: s.lockPending, night: s.isNight),
+        builder: (BuildContext context, _RootSnapshot snap, _) {
           return MaterialApp(
             title: 'A2Z Horizon',
             debugShowCheckedModeBanner: false,
-            theme: A2Z.theme(),
+            theme: _lightTheme,
             // إصلاح زر الثيم: الوضع الليلي الحقيقي — darkTheme + themeMode من الحالة المحفوظة
-            darkTheme: A2Z.darkTheme(),
-            themeMode: app.isNight ? ThemeMode.dark : ThemeMode.light,
+            darkTheme: _darkTheme,
+            themeMode: snap.night ? ThemeMode.dark : ThemeMode.light,
             locale: const Locale('ar'),
             // v16.21 (تقرير اختبار UI): تعريب مكونات Material كلها — كان منتقي
             // التواريخ يظهر بأزرار إنجليزية (OK/Cancel) في تطبيق عربي بالكامل
@@ -64,49 +82,52 @@ class A2ZApp extends StatelessWidget {
             // الحل: عمود مركزي بسقف 560px على الويب فقط، يغطي كل المسارات
             // والحوارات والورقات لأن البناء هنا يلتف حول Navigator بالكامل.
             // الهاتف (< 641px) وأندرويد/iOS بلا أي تغيير (kIsWeb بوابة صريحة).
-            builder: (context, child) {
-              final size = MediaQuery.of(context).size;
-              const double maxContentWidth = 560.0;
-              final bool wideWeb = kIsWeb && size.width > maxContentWidth + 80;
-              if (!wideWeb) {
-                return Directionality(
-                  textDirection: TextDirection.rtl,
-                  child: SafeArea(top: false, child: child!),
-                );
-              }
-              return Directionality(
-                textDirection: TextDirection.rtl,
-                child: SafeArea(
-                  top: false,
-                  child: ColoredBox(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    child: Center(
-                      child: MediaQuery(
-                        data: MediaQuery.of(context).copyWith(
-                          size: Size(maxContentWidth, size.height),
-                        ),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: maxContentWidth),
-                          child: child!,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
+            // v16.46.3: مرجع ثابت (دالة ساكنة) بدل إغلاق جديد مع كل بناء.
+            builder: _materialBuilder,
             home: AnimatedSwitcher(
               duration: const Duration(milliseconds: 350),
               // v16.4.7: قفل البصمة — جلسة محفوظة + «الدخول بالبصمة» مفعّل من
               // الإعدادات = شاشة قفل قبل الوصول للبوابة (AppLockScreen)
-              child: !logged
+              child: !snap.logged
                   ? const LoginScreen(key: ValueKey('login'))
-                  : app.lockPending
+                  : snap.lock
                       ? const AppLockScreen(key: ValueKey('lock'))
                       : const Shell(key: ValueKey('shell')),
             ),
           );
         },
+      ),
+    );
+  }
+
+  static Widget _materialBuilder(BuildContext context, Widget? child) {
+    final size = MediaQuery.of(context).size;
+    const double maxContentWidth = 560.0;
+    final bool wideWeb = kIsWeb && size.width > maxContentWidth + 80;
+    if (!wideWeb) {
+      return Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(top: false, child: child!),
+      );
+    }
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: SafeArea(
+        top: false,
+        child: ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: Center(
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                size: Size(maxContentWidth, size.height),
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: maxContentWidth),
+                child: child!,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

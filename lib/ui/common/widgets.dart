@@ -299,6 +299,167 @@ class LoadingView extends StatelessWidget {
   }
 }
 
+/// FutureBuilder يحتفظ بالاستعلام عبر إعادة بناء الوالدين (v16.46.3 PERF-ROLES).
+///
+/// كان `FutureBuilder(future: app.repo.x())` داخل build يعيد تنفيذ الاستعلام
+/// مع كل إعادة بناء — أي مع كل notifyListeners من AppState (استطلاع كل ٢٥ ث،
+/// كل مزامنة وكل حركة) — فيُعاد الاستعلام ويومض مؤشر التحميل. هنا يُنفَّذ
+/// [loader] مرة عند التركيب ومرة أخرى فقط عند تغيّر [reloadToken] (سحب
+/// التحديث أو إجراء يغيّر البيانات)؛ ويُمرَّر [builder] كما هو إلى FutureBuilder.
+class A2ZMemoFuture<T> extends StatefulWidget {
+  const A2ZMemoFuture({
+    super.key,
+    required this.loader,
+    required this.builder,
+    this.reloadToken,
+  });
+
+  /// ينشئ الاستعلام/الطلب (يُستدعى عند التركيب وعند تغيّر [reloadToken] فقط).
+  final Future<T> Function() loader;
+
+  /// بانية العرض نفسها التي يمرَّرها FutureBuilder.
+  final AsyncWidgetBuilder<T> builder;
+
+  /// أي قيمة: تغيّرها (مثلاً عدّاد يُزاد في setState) يعيد التحميل.
+  final Object? reloadToken;
+
+  @override
+  State<A2ZMemoFuture<T>> createState() => _A2ZMemoFutureState<T>();
+}
+
+class _A2ZMemoFutureState<T> extends State<A2ZMemoFuture<T>> {
+  late Future<T> _future;
+
+  /// جيل مزامنة الخادم (عقد v16.4.7): الصفحات الحية تعيد التحميل مع كل دورة
+  /// `refresh()` (استطلاع كل ٢٥ ث) كما كانت تفعل FutureBuilder داخل build — لكن
+  /// بلا وميض: FutureBuilder يُبقي بيانات الدورة السابقة أثناء الانتظار.
+  int _lastGen = -1;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final int gen;
+    try {
+      gen = context.select<AppState, int>((AppState s) => s.serverGeneration);
+    } catch (_) {
+      return; // بلا مزوّد حالة (معرض المكوّنات) — لا جيل يُتْبَع
+    }
+    if (_lastGen == -1) {
+      _lastGen = gen; // أول بناء: محمَّل أصلاً في initState
+      return;
+    }
+    if (gen != _lastGen) {
+      _lastGen = gen;
+      _future = widget.loader();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.loader();
+  }
+
+  @override
+  void didUpdateWidget(covariant A2ZMemoFuture<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.reloadToken != oldWidget.reloadToken) {
+      _future = widget.loader();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<T>(future: _future, builder: widget.builder);
+  }
+}
+
+/// RefreshIndicator + A2ZMemoFuture بعداد داخلي (v16.46.3 PERF-ROLES).
+///
+/// يعوّض النمط المنتشر `RefreshIndicator(onRefresh: () => app.bump(),
+/// child: FutureBuilder(future: app.fetchX()))` حيث كان الطلب يعاد مع كل
+/// notify؛ الآن يُعاد فقط عند السحب أو عند تغيّر [reloadToken] (فلتر، عدّاد
+/// من الشاشة الأم بعد إجراء). [onRefresh] خطاف اختياري (مثل app.bump) يُستدعى
+/// قبل إعادة التحميل، ويبقى مؤشر السحب حتى وصول البيانات.
+class A2ZMemoRefresh<T> extends StatefulWidget {
+  const A2ZMemoRefresh({
+    super.key,
+    required this.loader,
+    required this.builder,
+    this.onRefresh,
+    this.reloadToken,
+    this.color,
+  });
+
+  final Future<T> Function() loader;
+  final AsyncWidgetBuilder<T> builder;
+
+  /// خطاف قبل إعادة التحميل (مثلاً app.bump() لتحديث باقي حالة التطبيق).
+  final Future<void> Function()? onRefresh;
+
+  /// تغيّره يعيد التحميل (فلتر/عدّاد من الشاشة الأم).
+  final Object? reloadToken;
+
+  /// لون مؤشر السحب (يُمرَّر إلى RefreshIndicator).
+  final Color? color;
+
+  @override
+  State<A2ZMemoRefresh<T>> createState() => _A2ZMemoRefreshState<T>();
+}
+
+class _A2ZMemoRefreshState<T> extends State<A2ZMemoRefresh<T>> {
+  late Future<T> _future = widget.loader();
+
+  /// جيل مزامنة الخادم (عقد v16.4.7): الصفحات الحية تعيد التحميل مع كل دورة
+  /// `refresh()` (استطلاع كل ٢٥ ث) كما كانت تفعل FutureBuilder داخل build — لكن
+  /// بلا وميض: FutureBuilder يُبقي بيانات الدورة السابقة أثناء الانتظار.
+  int _lastGen = -1;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final int gen;
+    try {
+      gen = context.select<AppState, int>((AppState s) => s.serverGeneration);
+    } catch (_) {
+      return; // بلا مزوّد حالة (معرض المكوّنات) — لا جيل يُتْبَع
+    }
+    if (_lastGen == -1) {
+      _lastGen = gen; // أول بناء: محمَّل أصلاً في initState
+      return;
+    }
+    if (gen != _lastGen) {
+      _lastGen = gen;
+      _future = widget.loader();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant A2ZMemoRefresh<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.reloadToken != oldWidget.reloadToken) _future = widget.loader();
+  }
+
+  Future<void> _onRefresh() async {
+    await widget.onRefresh?.call();
+    if (!mounted) return;
+    final Future<T> next = widget.loader();
+    setState(() => _future = next);
+    try {
+      await next;
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      color: widget.color,
+      onRefresh: _onRefresh,
+      child: FutureBuilder<T>(future: _future, builder: widget.builder),
+    );
+  }
+}
+
 /// بطاقة معلومة مفتاح/قيمة
 class KV extends StatelessWidget {
   final String k;
@@ -384,13 +545,19 @@ class A2ZAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
+    // v16.46.3 (PERF-ROLES): الشريط يشاهد خانتين فقط (تعدد البوابات + الوضع
+    // الليلي) بدل كل حالة التطبيق — كان يُعاد بناؤه مع كل notify (استطلاق كل
+    // ٢٥ ث، مزامنة، كل حركة) في كل الصفحات التي تستعمله. الإجراءات عبر read.
+    final ({bool multiPortal, bool night}) s = context.select<AppState, ({bool multiPortal, bool night})>(
+      (AppState a) => (multiPortal: a.availablePortals.length > 1, night: a.isNight),
+    );
+    final AppState app = context.read<AppState>();
     // إصلاح موحد: زر تبديل البوابات الواضح + زر الثيم الحقيقي في كل الشاشات
     // التي تستخدم A2ZAppBar (POS/السائق/الإدارة/التاجر/الصفحات الفرعية)
     // زر تبديل البوابة في شريط التطبيق مضغوط (أيقونة فقط): الشريحة الكاملة كانت
     // تتراكب مع العنوان على الشاشات الضيقة. الشريحة الكاملة تبقى في A2ZHeader.
     final defaultActions = <Widget>[
-      if (app.availablePortals.length > 1)
+      if (s.multiPortal)
         IconButton(
           icon: const Icon(Icons.swap_horiz_rounded),
           tooltip: 'تبديل البوابة',
@@ -402,8 +569,8 @@ class A2ZAppBar extends StatelessWidget implements PreferredSizeWidget {
           onPressed: () => const PortalSwitchPill().openPortalSheet(context),
         ),
       IconButton(
-        icon: Icon(app.isNight ? Icons.wb_sunny_rounded : Icons.nightlight_round),
-        tooltip: app.isNight ? 'الوضع الفاتح' : 'الوضع الليلي',
+        icon: Icon(s.night ? Icons.wb_sunny_rounded : Icons.nightlight_round),
+        tooltip: s.night ? 'الوضع الفاتح' : 'الوضع الليلي',
         // v16.30 (QA): كان زر الثيم 40x40 ملاصقاً لحافة الشاشة في كل الصفحات
         style: IconButton.styleFrom(
           fixedSize: const Size(44, 44),
@@ -663,12 +830,19 @@ class PortalSwitchPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
+    // v16.46.3 (PERF-ROLES): يشاهد «البوابة التالية» فقط (سلسلة أو null) بدل
+    // كل حالة التطبيق — مساواة القيم تمنع إعادة البناء عند كل notify.
+    final String? next = context.select<AppState, String?>((AppState a) {
+      final List<String> portals = a.availablePortals;
+      if (portals.length <= 1) return null;
+      for (final String p in portals) {
+        if (p != a.activePortal) return p;
+      }
+      return null;
+    });
     // بوابة واحدة فقط → الزر مخفي (لا عناصر شكلية)
-    if (app.availablePortals.length <= 1) return const SizedBox.shrink();
-    final others = app.availablePortals.where((p) => p != app.activePortal).toList();
-    if (others.isEmpty) return const SizedBox.shrink();
-    final next = others.first;
+    if (next == null) return const SizedBox.shrink();
+    final AppState app = context.read<AppState>();
     final meta = A2ZPortals.meta[next] ?? {'title': next};
     // التسمية القصيرة تضمن ظهور الزر كاملاً في كل الرؤوس دون قصّ
     final String nextTitle =

@@ -62,15 +62,47 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
   Future<void> _toggleFavorite(String kind, int refId) async {
     final app = context.read<AppState>();
     if (app.me == null) return;
-    final added = await app.repo.toggleFavorite(userId: app.me!.id, kind: kind, refId: refId);
-    if (!mounted) return;
+    // v16.46.3 (أداء): تحديث متفائل — العنصر يخرج من القائمة/يعود فوراً ثم
+    // يُثبَّت من نتيجة القاعدة، أو يعود إلى حالته السابقة مع توست عند الفشل.
+    // تُقرأ عند كل استخدام — قد تُستبدل المجموعتان في _load بعد await
+    Set<int> target() => kind == 'PRODUCT' ? _favProductIds : _favStoreIds;
+    final bool wasFav = target().contains(refId);
     setState(() {
-      if (kind == 'PRODUCT') {
-        added ? _favProductIds.add(refId) : _favProductIds.remove(refId);
+      if (wasFav) {
+        target().remove(refId);
       } else {
-        added ? _favStoreIds.add(refId) : _favStoreIds.remove(refId);
+        target().add(refId);
       }
     });
+    bool added;
+    try {
+      added = await app.repo.toggleFavorite(userId: app.me!.id, kind: kind, refId: refId);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (wasFav) {
+          target().add(refId);
+        } else {
+          target().remove(refId);
+        }
+      });
+      showA2ZToast(
+        context,
+        'تعذر حفظ المفضلة — حاول مرة أخرى',
+        type: A2ZToastType.error,
+      );
+      return;
+    }
+    if (!mounted) return;
+    if (added != !wasFav) {
+      setState(() {
+        if (added) {
+          target().add(refId);
+        } else {
+          target().remove(refId);
+        }
+      });
+    }
     showA2ZToast(
       context,
       added ? 'تمت الإضافة إلى المفضلة' : 'تمت الإزالة من المفضلة',
@@ -111,7 +143,16 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
         ]),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-            return const A2ZLoadingView(label: 'جارٍ تحميل المفضلة…');
+            // v16.46.3: هيكل قائمة بدل الدوار — شكل الصفحة قائمة معروفة
+            return Semantics(
+              container: true,
+              label: 'جارٍ تحميل المفضلة…',
+              excludeSemantics: true,
+              child: const Padding(
+                padding: EdgeInsets.fromLTRB(A2ZSpace.lg, A2ZSpace.xl, A2ZSpace.lg, A2ZSpace.xxl),
+                child: A2ZSkeletonList(count: 5),
+              ),
+            );
           }
           if (snap.hasError) {
             return A2ZErrorState(

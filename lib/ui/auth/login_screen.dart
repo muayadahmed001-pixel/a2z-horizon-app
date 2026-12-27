@@ -881,7 +881,10 @@ class _LoginScreenState extends State<LoginScreen> {
                               spacing: 8,
                               runSpacing: 8,
                               alignment: WrapAlignment.center,
-                              children: context.watch<AppState>().demoAccounts.map((acc) {
+                              // v16.46.3 (PERF-ROLES): تشاهد قائمة الحسابات التجريبية فقط
+                              // (تُستبدل ككائن جديد بعد زرع البيانات) — كانت شاشة
+                              // الدخول تُعاد بناؤها مع كل notify (استطلاع كل ٢٥ ث…).
+                              children: context.select<AppState, List<Map<String, String>>>((AppState a) => a.demoAccounts).map((acc) {
                                 return ActionChip(
                                   avatar: Icon(Icons.person_rounded, size: 16, color: cs.primary),
                                   label: Text(

@@ -16,6 +16,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 import 'customer_life_pages.dart';
 
 /// خريطة بادئات أرقام مشغّلي الاتصالات اليمنيين (تلميح تحقق ناعم —
@@ -122,7 +123,11 @@ class _TopupTab extends StatelessWidget {
           return ErrorRetryCard(label: 'تعذر تحميل مشغّلي الشحن', onRetry: () => app.bump());
         }
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-          return const LoadingView(label: 'جارٍ تحميل مشغّلي الاتصالات…');
+          // v16.46.3: هيكل قائمة بدل الدوار — المشغّلون بطاقات معروفة الشكل
+          return const Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
+            child: A2ZSkeletonList(count: 4),
+          );
         }
         final telecom = _dedupeTelecom((snap.data ?? []).where((p) => p.category == 'اتصالات').toList());
         final mostUsed = [...telecom]..sort((a, b) => b.myUsage.compareTo(a.myUsage));

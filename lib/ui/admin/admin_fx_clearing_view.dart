@@ -15,6 +15,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 
 class AdminFxClearingView extends StatefulWidget {
   final int initialTab;
@@ -48,8 +49,12 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
 
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
-    final me = app.me;
+    // v16.46.3 (PERF-ROLES): يشاهد me فقط — كانت كل notify (كل ٢٥ ث…) تعيد بناء
+    // الشاشة وتعيد استعلامات المقاصة والتسويات والشهادة من القاعدة كل مرة
+    // (FutureBuilder كان يُنشئ الاستعلام في build)؛ الآن A2ZMemoFuture يحفظ
+    // الاستعلام ويعيده فقط عند تغيّر مفتاح التحديث (سحب/إجراء).
+    final app = context.read<AppState>();
+    final User? me = context.select<AppState, User?>((AppState s) => s.me);
 
     if (me == null) {
       return const Scaffold(
@@ -129,11 +134,20 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
   // التبويب 1: غرفة المقاصة اللحظية للحساب 1103 (مطابقة لـ ClearingDash)
   // ----------------------------------------------------------------------
   Widget _buildClearingDashTab(AppState app) {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: app.repo.getClearingBalances(),
+    return A2ZMemoFuture<List<Map<String, dynamic>>>(
+      reloadToken: _refreshKey,
+      loader: () => app.repo.getClearingBalances(),
       builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+          // هيكل تحميل بدل دوّار وسط الشاشة
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: const <Widget>[
+              A2ZSkeleton(height: 72, radius: 14),
+              SizedBox(height: 16),
+              A2ZSkeletonList(count: 3),
+            ],
+          );
         }
 
         final items = snap.data ?? [];
@@ -297,8 +311,9 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
                 ],
               ),
               const SizedBox(height: 10),
-              FutureBuilder<List<dynamic>>(
-                future: app.repo.entries(limit: 10),
+              A2ZMemoFuture<List<dynamic>>(
+                reloadToken: _refreshKey,
+                loader: () => app.repo.entries(limit: 10),
                 builder: (context, snapJ) {
                   final entries = (snapJ.data as List<JournalEntry>?) ?? [];
                   if (entries.isEmpty) {
@@ -398,11 +413,20 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
   // التبويب 2: دورات تسوية الشركاء والتجار (ACH Netting Batches)
   // ----------------------------------------------------------------------
   Widget _buildAchNettingTab(AppState app, User me) {
-    return FutureBuilder<List<SettlementBatch>>(
-      future: app.repo.settlementBatches(),
+    return A2ZMemoFuture<List<SettlementBatch>>(
+      reloadToken: _refreshKey,
+      loader: () => app.repo.settlementBatches(),
       builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+          // هيكل تحميل بدل دوّار وسط الشاشة
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: const <Widget>[
+              A2ZSkeleton(height: 64, radius: 14),
+              SizedBox(height: 16),
+              A2ZSkeletonList(count: 3),
+            ],
+          );
         }
 
         final batches = snap.data ?? [];
@@ -668,11 +692,20 @@ class _AdminFxClearingViewState extends State<AdminFxClearingView>
   Widget _buildIntegrityCertificateTab(AppState app) {
     // الشهادة تُحسب من الدفتر فعلياً: القاعدة الذهبية + ميزان المراجعة + الفحوص الرقابية
     // — بدل نص «مصفرة تماماً» ثابت وبصمة لا تعتمد على أي بيانات
-    return FutureBuilder<List<Object?>>(
-      future: Future.wait<Object>([app.repo.goldenRule(), app.repo.trialBalance(), app.repo.liveSupervisoryChecks()]),
+    return A2ZMemoFuture<List<Object?>>(
+      reloadToken: _refreshKey,
+      loader: () => Future.wait<Object>([app.repo.goldenRule(), app.repo.trialBalance(), app.repo.liveSupervisoryChecks()]),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-          return const LoadingView(label: 'جارٍ حساب شهادة النزاهة من الدفتر…');
+          // هيكل تحميل بدل الدوّار (حساب الشهادة من الدفتر يستغرق لحظة)
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: const <Widget>[
+              A2ZSkeleton(height: 96, radius: 14),
+              SizedBox(height: 16),
+              A2ZSkeletonList(count: 2),
+            ],
+          );
         }
         if (snap.hasError) {
           return ErrorRetryCard(label: 'تعذر حساب شهادة النزاهة', onRetry: _reload);

@@ -1,7 +1,7 @@
 name: a2z_horizon
 description: "A2Z Horizon - منصة تجارية ومالية متكاملة (5 بوابات) تعمل محلياً بدون إنترنت بقاعدة بيانات SQLite"
 publish_to: 'none'
-version: 16.46.2+126
+version: 16.46.3+127
 
 environment:
   sdk: '>=3.9.0 <4.0.0'
@@ -66,6 +66,7 @@ flutter:
 
   assets:
     - assets/images/app_logo.png
+    # v16.46.3: مجلدا products/ وstores/ بصيغة WebP فقط (الشعار أعلاه يبقى PNG)
     - assets/images/stores/
     - assets/images/products/
     # v16.9: تكوين محدد المعدل والتكوين المُدار من الخادم (نمط ون كاش)

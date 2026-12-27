@@ -12,6 +12,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 
 /// لوحة مفاتيح المبلغ حسب العملة — YER أرقام صحيحة فقط (لا «سنتات» في الريال)
 TextInputType _amountKeyboard(String cur) =>
@@ -79,7 +80,29 @@ void _resultToast(BuildContext context, dynamic r) {
 /// حالة انتظار/خطأ موحدة لقوائم الجيوب داخل الأوراق — الإعادة تعيد بناء الورقة والاستعلام
 Widget? _pocketSheetState(AsyncSnapshot<List<Pocket>> snap, VoidCallback onRetry) {
   if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-    return const SizedBox(height: 220, child: LoadingView());
+    // v16.46.3: هيكل شبكة الجيوب بدل الدوار (بطاقتان في صفّين)
+    return const SizedBox(
+      height: 220,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(child: A2ZSkeleton(height: 100, radius: 16)),
+              SizedBox(width: 10),
+              Expanded(child: A2ZSkeleton(height: 100, radius: 16)),
+            ],
+          ),
+          SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(child: A2ZSkeleton(height: 100, radius: 16)),
+              SizedBox(width: 10),
+              Expanded(child: A2ZSkeleton(height: 100, radius: 16)),
+            ],
+          ),
+        ],
+      ),
+              );
   }
   if (snap.hasError) {
     return Padding(

@@ -12,6 +12,7 @@ import '../../state/app_state.dart';
 import '../common/media_helpers.dart';
 import '../common/provider_reg_sheet.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 import 'customer_activities.dart';
 import 'customer_order_tracking_view.dart';
 import 'customer_receipt_modal_view.dart';
@@ -90,304 +91,328 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
           final loading =
               snap.connectionState == ConnectionState.waiting && !snap.hasData;
 
-          // أثناء التحميل: مؤشر تحميل بدل عرض «لا توجد طلبات» ومحتوى فارغ
+          // أثناء التحميل: هيكل قائمة بدل عرض «لا توجد طلبات» ومحتوى فارغ
+          // (v16.46.3: كان دواراً — شكل الصفحة قوائم معروفة)
           if (loading) {
             return ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              children: const [
-                SizedBox(height: 160),
-                LoadingView(label: 'جارٍ تحميل أنشطتك…'),
+              padding: const EdgeInsets.fromLTRB(16, 160, 16, 32),
+              children: [
+                // Semantics بلا مُنشئ ثابت (Flutter 3.35) — يتحقق منه analyze
+                Semantics(
+                  container: true,
+                  label: 'جارٍ تحميل أنشطتك…',
+                  excludeSemantics: true,
+                  child: const A2ZSkeletonList(count: 4),
+                ),
               ],
             );
           }
 
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-            children: [
-              // حالة الخطأ مرئية مع إعادة محاولة (بدل قوائم فارغة صامتة)
-              if (snap.hasError)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: ErrorRetryCard(
-                    label: 'تعذر تحميل البيانات',
-                    onRetry: _reload,
+          // v16.46.3 (أداء): ListView.builder — الرأس والوسط والذيل عناصر ثابتة
+          // العدد تُبنى مرة واحدة، أما بطاقات الطلبات وسجل القيود (قد تبلغ مئات)
+          // فتُبنى حسب الشاشة فقط بدل بناء القائمة كلها دفعة واحدة.
+          final List<JournalEntry> shownEntries = _filterEntries(entries);
+          final List<Widget> head = <Widget>[
+            // حالة الخطأ مرئية مع إعادة محاولة (بدل قوائم فارغة صامتة)
+            if (snap.hasError)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: ErrorRetryCard(
+                  label: 'تعذر تحميل البيانات',
+                  onRetry: _reload,
+                ),
+              ),
+            // ===== طلباتي والتوصيل الحي =====
+            _buildSectionHeader(
+              icon: Icons.local_shipping_outlined,
+              title: 'طلباتي والتوصيل',
+              sub: orders.isEmpty
+                  ? 'لا توجد طلبات بعد'
+                  : '${orders.length} طلب — اضغط لتتبع خط السير',
+              action: widget.onOpenMarket != null
+                  ? TextButton.icon(
+                      onPressed: widget.onOpenMarket,
+                      icon: const Icon(Icons.shopping_bag_outlined, size: 16),
+                      label: const Text(
+                        'تسوق الآن',
+                        style: TextStyle(
+                          fontFamily: 'A2Z',
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    )
+                  : null,
+            ),
+          ];
+          final int ordersCount = orders.isEmpty ? 1 : orders.length;
+          final List<Widget> middle = <Widget>[
+            const SizedBox(height: 18),
+            // ===== سجل القيود والعمليات الحية مع فلاتر =====
+            _buildSectionHeader(
+              icon: Icons.receipt_long_rounded,
+              title: 'العمليات وسجل الحركات',
+              sub: 'سجل كل حركاتك المالية',
+            ),
+            _buildFilterChips(),
+            const SizedBox(height: 10),
+          ];
+          final List<Widget> tail = <Widget>[
+            // حالة فارغة واضحة: بلا قيود أصلاً، أو الفلتر لا يطابق شيئاً —
+            // كان القسم يظهر فارغاً تماماً تحت الفلاتر
+            if (entries.isEmpty)
+              _buildEmptyEntriesCard(
+                'لا توجد حركات مالية بعد',
+                'كل إيداع أو تحويل أو شراء يصدر قيداً موثقاً يظهر هنا.',
+              )
+            else if (shownEntries.isEmpty)
+              _buildEmptyEntriesCard(
+                'لا نتائج ضمن هذا التصنيف',
+                'جرّب تصنيفاً آخر أو اختر «الكل» لعرض كل حركاتك.',
+              ),
+
+            const SizedBox(height: 16),
+
+            // ===== بطاقتان رئيسيتان (مطابقة Next.js 1:1 بأيقونات فلاتر أصلية) =====
+            Row(
+              children: [
+                Expanded(
+                  child: _ActionCard(
+                    icon: Icons.storefront_rounded,
+                    title: 'انضم بنشاطك',
+                    sub: 'سجّل متجرك وافتح نشاطك فوراً',
+                    badge: 'خطوتان',
+                    iconColor: A2Z.warnOf(context),
+                    bgColor: A2Z.warnSoftOf(context),
+                    borderColor: A2Z.warnOf(context).withValues(alpha: 0.35),
+                    onTap: () => _openJoinFlow(context),
                   ),
                 ),
-              // ===== طلباتي والتوصيل الحي =====
-              _buildSectionHeader(
-                icon: Icons.local_shipping_outlined,
-                title: 'طلباتي والتوصيل',
-                sub: orders.isEmpty
-                    ? 'لا توجد طلبات بعد'
-                    : '${orders.length} طلب — اضغط لتتبع خط السير',
-                action: widget.onOpenMarket != null
-                    ? TextButton.icon(
-                        onPressed: widget.onOpenMarket,
-                        icon: const Icon(Icons.shopping_bag_outlined, size: 16),
-                        label: const Text(
-                          'تسوق الآن',
-                          style: TextStyle(
-                            fontFamily: 'A2Z',
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      )
-                    : null,
-              ),
-
-              if (orders.isEmpty)
-                _buildEmptyOrdersCard()
-              else
-                ...orders.map((o) => _buildOrderCard(context, o)),
-
-              const SizedBox(height: 18),
-
-              // ===== سجل القيود والعمليات الحية مع فلاتر =====
-              _buildSectionHeader(
-                icon: Icons.receipt_long_rounded,
-                title: 'العمليات وسجل الحركات',
-                sub: 'سجل كل حركاتك المالية',
-              ),
-              _buildFilterChips(),
-              const SizedBox(height: 10),
-
-              ..._filterEntries(
-                entries,
-              ).map((e) => _buildEntryTile(context, e)),
-
-              // حالة فارغة واضحة: بلا قيود أصلاً، أو الفلتر لا يطابق شيئاً —
-              // كان القسم يظهر فارغاً تماماً تحت الفلاتر
-              if (entries.isEmpty)
-                _buildEmptyEntriesCard(
-                  'لا توجد حركات مالية بعد',
-                  'كل إيداع أو تحويل أو شراء يصدر قيداً موثقاً يظهر هنا.',
-                )
-              else if (_filterEntries(entries).isEmpty)
-                _buildEmptyEntriesCard(
-                  'لا نتائج ضمن هذا التصنيف',
-                  'جرّب تصنيفاً آخر أو اختر «الكل» لعرض كل حركاتك.',
-                ),
-
-              const SizedBox(height: 16),
-
-              // ===== بطاقتان رئيسيتان (مطابقة Next.js 1:1 بأيقونات فلاتر أصلية) =====
-              Row(
-                children: [
-                  Expanded(
-                    child: _ActionCard(
-                      icon: Icons.storefront_rounded,
-                      title: 'انضم بنشاطك',
-                      sub: 'سجّل متجرك وافتح نشاطك فوراً',
-                      badge: 'خطوتان',
-                      iconColor: A2Z.warnOf(context),
-                      bgColor: A2Z.warnSoftOf(context),
-                      borderColor: A2Z.warnOf(context).withValues(alpha: 0.35),
-                      onTap: () => _openJoinFlow(context),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _ActionCard(
-                      icon: Icons.badge_rounded,
-                      title: 'دخول الفريق',
-                      sub: 'كاشير • كابتن • مشرف',
-                      badge: 'طاقم العمل',
-                      iconColor: A2Z.primaryOf(context),
-                      bgColor: A2Z.primaryOf(context).withValues(alpha: 0.10),
-                      borderColor: A2Z
-                          .primaryOf(context)
-                          .withValues(alpha: 0.30),
-                      onTap: () => _openTeamSheet(context),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              // ===== الغرف — تسجيل مزودي الخدمة الذاتي (REQ العميل 29/11) =====
-              // أصحاب شبكات الواي فاي يسجلون شبكاتهم بأنفسهم + شركات التوصيل تنضم كغرفة
-              _buildSectionHeader(
-                icon: Icons.hub_outlined,
-                title: 'الغرف — سجّل مزود خدمتك بنفسك',
-                sub: 'شبكات واي فاي • شركات توصيل — الاعتماد من الإدارة',
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: _ActionCard(
-                      icon: Icons.wifi_rounded,
-                      title: 'سجّل شبكة واي فاي',
-                      sub: 'أضف شبكتك وباقاتها للعملاء',
-                      badge: 'أصحاب الشبكات',
-                      iconColor: A2Z.infoOf(context),
-                      bgColor: A2Z.infoSoftOf(context),
-                      borderColor: A2Z.infoOf(context).withValues(alpha: 0.35),
-                      onTap: () => ProviderRegSheet.show(
-                        context,
-                        kind: ProviderReg.kindWifi,
-                        onDone: () => app.bump(),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _ActionCard(
-                      icon: Icons.local_shipping_rounded,
-                      title: 'سجّل غرفة توصيل',
-                      sub: 'انضم كشركة توصيل للمنصة',
-                      badge: 'شركات التوصيل',
-                      iconColor: A2Z.primaryOf(context),
-                      bgColor: A2Z.primaryOf(context).withValues(alpha: 0.10),
-                      borderColor: A2Z
-                          .primaryOf(context)
-                          .withValues(alpha: 0.30),
-                      onTap: () => ProviderRegSheet.show(
-                        context,
-                        kind: ProviderReg.kindDelivery,
-                        onDone: () => app.bump(),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              // الوصول المباشر للنشاط التجاري إن كانت له أدوار
-              if (hasMerchantAccess) ...[
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: A2Z.okOf(context).withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: A2Z.okOf(context).withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.verified_rounded,
-                        color: A2Z.okOf(context),
-                        size: 28,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'أنت مسجل بنشاط تجاري فعّال',
-                              style: TextStyle(
-                                fontFamily: 'A2Z',
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: A2Z.inkOf(context),
-                              ),
-                            ),
-                            Text(
-                              'المحفظة • المبيعات • التقارير',
-                              style: TextStyle(
-                                fontFamily: 'A2Z',
-                                fontSize: 11,
-                                color: A2Z.inkSoftOf(context),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      ElevatedButton(
-                        onPressed: () {
-                          if (app.availablePortals.contains('merchant')) {
-                            app.setPortal('merchant');
-                          } else if (app.availablePortals.contains('pos')) {
-                            app.setPortal('pos');
-                          } else if (app.availablePortals.contains('driver')) {
-                            app.setPortal('driver');
-                          }
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: A2Z.okOf(context),
-                          foregroundColor:
-                              Theme.of(context).brightness == Brightness.dark
-                              ? Colors.black
-                              : Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                        child: const Text(
-                          'دخول النشاط ←',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _ActionCard(
+                    icon: Icons.badge_rounded,
+                    title: 'دخول الفريق',
+                    sub: 'كاشير • كابتن • مشرف',
+                    badge: 'طاقم العمل',
+                    iconColor: A2Z.primaryOf(context),
+                    bgColor: A2Z.primaryOf(context).withValues(alpha: 0.10),
+                    borderColor: A2Z.primaryOf(context).withValues(alpha: 0.30),
+                    onTap: () => _openTeamSheet(context),
                   ),
                 ),
-                const SizedBox(height: 14),
               ],
+            ),
+            const SizedBox(height: 14),
 
-              // ===== طلبات الانضمام التجاري الخاصة بي =====
-              if (joinReqs.isNotEmpty) ...[
-                _buildSectionHeader(
-                  icon: Icons.assignment_outlined,
-                  title: 'طلبات الانضمام التجاري',
-                  sub: '${joinReqs.length} طلب — متابعة الاعتماد من الإدارة',
+            // ===== الغرف — تسجيل مزودي الخدمة الذاتي (REQ العميل 29/11) =====
+            // أصحاب شبكات الواي فاي يسجلون شبكاتهم بأنفسهم + شركات التوصيل تنضم كغرفة
+            _buildSectionHeader(
+              icon: Icons.hub_outlined,
+              title: 'الغرف — سجّل مزود خدمتك بنفسك',
+              sub: 'شبكات واي فاي • شركات توصيل — الاعتماد من الإدارة',
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: _ActionCard(
+                    icon: Icons.wifi_rounded,
+                    title: 'سجّل شبكة واي فاي',
+                    sub: 'أضف شبكتك وباقاتها للعملاء',
+                    badge: 'أصحاب الشبكات',
+                    iconColor: A2Z.infoOf(context),
+                    bgColor: A2Z.infoSoftOf(context),
+                    borderColor: A2Z.infoOf(context).withValues(alpha: 0.35),
+                    onTap: () => ProviderRegSheet.show(
+                      context,
+                      kind: ProviderReg.kindWifi,
+                      onDone: () => app.bump(),
+                    ),
+                  ),
                 ),
-                ...joinReqs.map((r) => _buildJoinRequestCard(r)),
-                const SizedBox(height: 16),
-              ],
-
-              // ===== تسجيلاتي من الغرف (شبكات واي فاي / غرف توصيل) =====
-              if (myRegs.isNotEmpty) ...[
-                _buildSectionHeader(
-                  icon: Icons.hub_outlined,
-                  title: 'تسجيلاتي كمزود خدمة',
-                  sub: '${myRegs.length} تسجيل — متابعة الاعتماد من الإدارة',
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _ActionCard(
+                    icon: Icons.local_shipping_rounded,
+                    title: 'سجّل غرفة توصيل',
+                    sub: 'انضم كشركة توصيل للمنصة',
+                    badge: 'شركات التوصيل',
+                    iconColor: A2Z.primaryOf(context),
+                    bgColor: A2Z.primaryOf(context).withValues(alpha: 0.10),
+                    borderColor: A2Z.primaryOf(context).withValues(alpha: 0.30),
+                    onTap: () => ProviderRegSheet.show(
+                      context,
+                      kind: ProviderReg.kindDelivery,
+                      onDone: () => app.bump(),
+                    ),
+                  ),
                 ),
-                ...myRegs.map((r) => _buildProviderRegCard(r)),
-                const SizedBox(height: 16),
               ],
+            ),
+            const SizedBox(height: 14),
 
-              // شريط الثقة المؤسسي — نص مختصر واضح للعميل
+            // الوصول المباشر للنشاط التجاري إن كانت له أدوار
+            if (hasMerchantAccess) ...[
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: A2Z.softBgOf(context),
+                  color: A2Z.okOf(context).withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: A2Z.lineOf(context)),
+                  border: Border.all(
+                    color: A2Z.okOf(context).withValues(alpha: 0.35),
+                  ),
                 ),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(
-                      Icons.shield_outlined,
-                      color: Theme.of(context).colorScheme.primary,
-                      size: 22,
+                      Icons.verified_rounded,
+                      color: A2Z.okOf(context),
+                      size: 28,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text(
-                        'جميع العمليات موثقة بنظام قيد مزدوج — بدون فوائد أو إقراض.',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'أنت مسجل بنشاط تجاري فعّال',
+                            style: TextStyle(
+                              fontFamily: 'A2Z',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: A2Z.inkOf(context),
+                            ),
+                          ),
+                          Text(
+                            'المحفظة • المبيعات • التقارير',
+                            style: TextStyle(
+                              fontFamily: 'A2Z',
+                              fontSize: 11,
+                              color: A2Z.inkSoftOf(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ElevatedButton(
+                      onPressed: () {
+                        if (app.availablePortals.contains('merchant')) {
+                          app.setPortal('merchant');
+                        } else if (app.availablePortals.contains('pos')) {
+                          app.setPortal('pos');
+                        } else if (app.availablePortals.contains('driver')) {
+                          app.setPortal('driver');
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: A2Z.okOf(context),
+                        foregroundColor:
+                            Theme.of(context).brightness == Brightness.dark
+                            ? Colors.black
+                            : Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: const Text(
+                        'دخول النشاط ←',
                         style: TextStyle(
-                          fontFamily: 'A2Z',
-                          fontSize: 11.5,
-                          color: A2Z.inkSoftOf(context),
-                          height: 1.55,
                           fontWeight: FontWeight.w600,
+                          fontSize: 12,
                         ),
                       ),
                     ),
                   ],
                 ),
               ),
+              const SizedBox(height: 14),
             ],
+
+            // ===== طلبات الانضمام التجاري الخاصة بي =====
+            if (joinReqs.isNotEmpty) ...[
+              _buildSectionHeader(
+                icon: Icons.assignment_outlined,
+                title: 'طلبات الانضمام التجاري',
+                sub: '${joinReqs.length} طلب — متابعة الاعتماد من الإدارة',
+              ),
+              ...joinReqs.map((r) => _buildJoinRequestCard(r)),
+              const SizedBox(height: 16),
+            ],
+
+            // ===== تسجيلاتي من الغرف (شبكات واي فاي / غرف توصيل) =====
+            if (myRegs.isNotEmpty) ...[
+              _buildSectionHeader(
+                icon: Icons.hub_outlined,
+                title: 'تسجيلاتي كمزود خدمة',
+                sub: '${myRegs.length} تسجيل — متابعة الاعتماد من الإدارة',
+              ),
+              ...myRegs.map((r) => _buildProviderRegCard(r)),
+              const SizedBox(height: 16),
+            ],
+
+            // شريط الثقة المؤسسي — نص مختصر واضح للعميل
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: A2Z.softBgOf(context),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: A2Z.lineOf(context)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.shield_outlined,
+                    color: Theme.of(context).colorScheme.primary,
+                    size: 22,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'جميع العمليات موثقة بنظام قيد مزدوج — بدون فوائد أو إقراض.',
+                      style: TextStyle(
+                        fontFamily: 'A2Z',
+                        fontSize: 11.5,
+                        color: A2Z.inkSoftOf(context),
+                        height: 1.55,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ];
+          final int headN = head.length;
+          final int middleN = middle.length;
+          final int entriesN = shownEntries.length;
+          return RefreshIndicator(
+            onRefresh: () async => _reload(),
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+              itemCount: headN + ordersCount + middleN + entriesN + tail.length,
+              itemBuilder: (context, i) {
+                if (i < headN) return head[i];
+                i -= headN;
+                if (i < ordersCount) {
+                  return orders.isEmpty
+                      ? _buildEmptyOrdersCard()
+                      : _buildOrderCard(context, orders[i]);
+                }
+                i -= ordersCount;
+                if (i < middleN) return middle[i];
+                i -= middleN;
+                if (i < entriesN) {
+                  return _buildEntryTile(context, shownEntries[i]);
+                }
+                i -= entriesN;
+                return tail[i];
+              },
+            ),
           );
         },
       ),

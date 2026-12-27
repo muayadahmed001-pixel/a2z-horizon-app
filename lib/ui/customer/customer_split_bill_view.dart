@@ -11,6 +11,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../design/a2z_feedback.dart';
 
 class CustomerSplitBillView extends StatefulWidget {
   final int initialTab;
@@ -253,8 +254,14 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
     return FutureBuilder<List<SplitBill>>(
       future: app.repo.splitBills(userId: me.id),
       builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+          // v16.46.3: هيكل قائمة بدل الدوار — الفواتير بطاقات معروفة الشكل
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(A2ZSpace.xl),
+              child: A2ZSkeletonList(count: 3),
+            ),
+          );
         }
 
         final bills = snap.data ?? [];
@@ -618,8 +625,14 @@ class _CustomerSplitBillViewState extends State<CustomerSplitBillView>
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: app.repo.pendingSharesWithBillDetails(me.phone),
       builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+          // v16.46.3: هيكل قائمة بدل الدوار — الحصص بطاقات معروفة الشكل
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(A2ZSpace.xl),
+              child: A2ZSkeletonList(count: 3),
+            ),
+          );
         }
 
         final shares = snap.data ?? [];

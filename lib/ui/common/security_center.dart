@@ -175,12 +175,22 @@ class _A2ZSecurityCenterState extends State<A2ZSecurityCenter> {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
-    final me = app.me;
+    // v16.46.3 (PERF-ROLES): يشاهد me فقط (يُستبدل بكائن جديد عند كل تحديث
+    // للحساب) — كان كل notify (كل ٢٥ ث…) يعيد بناء صفحة الأمان كاملة.
+    final app = context.read<AppState>();
+    final User? me = context.select<AppState, User?>((AppState s) => s.me);
     if (me == null) {
+      // حالة مؤقتة لحظية (تحميل الحساب) — هيكل بدل دوّار
       return Scaffold(
         backgroundColor: A2Z.bgOf(context),
-        body: const Center(child: CircularProgressIndicator()),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: const <Widget>[
+            A2ZSkeleton(height: 96, radius: 16),
+            SizedBox(height: 16),
+            A2ZSkeletonList(count: 3),
+          ],
+        ),
       );
     }
 

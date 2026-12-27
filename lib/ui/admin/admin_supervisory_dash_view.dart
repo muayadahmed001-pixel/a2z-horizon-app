@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
+import '../design/a2z_feedback.dart';
 import '../common/widgets.dart' show SectionHead;
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -20,6 +21,27 @@ class AdminSupervisoryDashView extends StatefulWidget {
 
 class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> with SingleTickerProviderStateMixin {
   late TabController _tabController;
+
+  /// v16.46.3 (PERF-ROLES): استعلاما التبويبين محفوظان — كان FutureBuilder في
+  /// build يعيد الاستعلام مع كل notify (كل ٢٥ ث) ويومض التحميل كل مرة.
+  late Future<List<MerchantDashRow>> _merchantsFuture = context.read<AppState>().repo.dashboardMerchantsRows();
+  late Future<List<FamilyDashRow>> _familiesFuture = context.read<AppState>().repo.dashboardFamilyRows();
+
+  Future<void> _reloadMerchants() async {
+    final Future<List<MerchantDashRow>> next = context.read<AppState>().repo.dashboardMerchantsRows();
+    setState(() => _merchantsFuture = next);
+    try {
+      await next;
+    } catch (_) {}
+  }
+
+  Future<void> _reloadFamilies() async {
+    final Future<List<FamilyDashRow>> next = context.read<AppState>().repo.dashboardFamilyRows();
+    setState(() => _familiesFuture = next);
+    try {
+      await next;
+    } catch (_) {}
+  }
 
   @override
   void initState() {
@@ -61,94 +83,132 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
 
   // ==================== تبويب 1: معادلة التجار والكاشير ====================
   Widget _buildMerchantsDashTab(BuildContext context) {
-    final app = context.watch<AppState>();
+    // v16.46.3 (PERF-ROLES): بلا watch — كانت كل notify (كل ٢٥ ث…) تعيد بناء التبويب
+    // واستعلام اللوحة من القاعدة؛ الاستعلام الآن محفوظ في الحالة ويعاد عند السحب فقط.
 
     return FutureBuilder<List<MerchantDashRow>>(
-      future: app.repo.dashboardMerchantsRows(),
+      future: _merchantsFuture,
       builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+          // هيكل تحميل يشبه بنية التبويب بدل دوّار وسط الشاشة
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: const <Widget>[
+              A2ZSkeleton(height: 120, radius: 18),
+              SizedBox(height: 14),
+              A2ZSkeletonList(count: 3),
+            ],
+          );
         }
         final rows = snap.data ?? [];
 
         return RefreshIndicator(
-          onRefresh: () async => setState(() {}),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              // بطاقة المعادلة الرقابية الكبرى
-              Container(
+          onRefresh: _reloadMerchants,
+          // v16.46.3 (PERF-ROLES): CustomScrollView + SliverList.builder بدل
+          // ListView(children: [...rows.map(…)]) — البطاقات تُبنى كسلاسل كسولة.
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [A2Z.infoSoftOf(context), A2Z.okSoftOf(context)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: A2Z.lineOf(context)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(SectionHead.iconForEmoji('⚖️'), size: 20, color: A2Z.primaryOf(context)),
-                        SizedBox(width: 8),
-                        Text('المعادلة الرقابية لفروع المتاجر والكاشير', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: A2Z.surfaceOf(context), // QA: أبيض ثابت كان يكسر الوضع الليلي
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.35)),
-                      ),
-                      child: Center(
-                        child: Text(
-                          'الداخل (مبيعات رقمية + نقدي بالدرج) = الخارج (رصيد الفرع + مسحوب ومورّد)',
-                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: A2Z.primaryOf(context)),
-                          textAlign: TextAlign.center,
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // بطاقة المعادلة الرقابية الكبرى
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [A2Z.infoSoftOf(context), A2Z.okSoftOf(context)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: A2Z.lineOf(context)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(SectionHead.iconForEmoji('⚖️'), size: 20, color: A2Z.primaryOf(context)),
+                                SizedBox(width: 8),
+                                Text('المعادلة الرقابية لفروع المتاجر والكاشير', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: A2Z.surfaceOf(context), // QA: أبيض ثابت كان يكسر الوضع الليلي
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: A2Z.infoOf(context).withValues(alpha: 0.35)),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  'الداخل (مبيعات رقمية + نقدي بالدرج) = الخارج (رصيد الفرع + مسحوب ومورّد)',
+                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: A2Z.primaryOf(context)),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'تُفحص المعادلة لكل فرع ونقطة بيع لحظياً لضمان عدم وجود عجز نقدي أو مبيعات غير مقيدة بالدفتر',
+                              style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context)),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'تُفحص المعادلة لكل فرع ونقطة بيع لحظياً لضمان عدم وجود عجز نقدي أو مبيعات غير مقيدة بالدفتر',
-                      style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context)),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
+                      const SizedBox(height: 14),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 14),
-
               if (rows.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(32),
-                  decoration: BoxDecoration(
-                    color: A2Z.surfaceOf(context),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: A2Z.lineOf(context)),
-                  ),
-                  child: Column(
-                    children: [
-                      Icon(SectionHead.iconForEmoji('🏪'), size: 38, color: A2Z.primaryOf(context)),
-                      SizedBox(height: 8),
-                      Text('لا توجد فروع تجارية بعد', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
-                      SizedBox(height: 4),
-                      Text('ستظهر هنا معادلة كل فرع كاشير لحظة إنشائه واعتماده', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
-                    ],
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Container(
+                      padding: const EdgeInsets.all(32),
+                      decoration: BoxDecoration(
+                        color: A2Z.surfaceOf(context),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: A2Z.lineOf(context)),
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(SectionHead.iconForEmoji('🏪'), size: 38, color: A2Z.primaryOf(context)),
+                          SizedBox(height: 8),
+                          Text('لا توجد فروع تجارية بعد', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
+                          SizedBox(height: 4),
+                          Text('ستظهر هنا معادلة كل فرع كاشير لحظة إنشائه واعتماده', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
+                        ],
+                      ),
+                    ),
                   ),
                 )
               else
-                ...rows.map((r) => _buildMerchantCard(r)),
-
-              const SizedBox(height: 8),
-              Center(
-        child: Text(' قراءة فقط — التعديل يتم عبر أقسام التشغيل وبوابات الكاشير', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverList.builder(
+                    itemCount: rows.length,
+                    itemBuilder: (BuildContext context, int i) => _buildMerchantCard(rows[i]),
+                  ),
+                ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 8),
+                      Center(
+                child: Text(' قراءة فقط — التعديل يتم عبر أقسام التشغيل وبوابات الكاشير', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
@@ -317,72 +377,110 @@ class _AdminSupervisoryDashViewState extends State<AdminSupervisoryDashView> wit
 
   // ==================== تبويب 2: العائلات عبر الدول ====================
   Widget _buildFamilyDashTab(BuildContext context) {
-    final app = context.watch<AppState>();
+    // v16.46.3 (PERF-ROLES): بلا watch — كانت كل notify (كل ٢٥ ث…) تعيد بناء التبويب
+    // واستعلام اللوحة من القاعدة؛ الاستعلام الآن محفوظ في الحالة ويعاد عند السحب فقط.
 
     return FutureBuilder<List<FamilyDashRow>>(
-      future: app.repo.dashboardFamilyRows(),
+      future: _familiesFuture,
       builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+          // هيكل تحميل يشبه بنية التبويب بدل دوّار وسط الشاشة
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: const <Widget>[
+              A2ZSkeleton(height: 100, radius: 18),
+              SizedBox(height: 14),
+              A2ZSkeletonList(count: 3),
+            ],
+          );
         }
         final rows = snap.data ?? [];
 
         return RefreshIndicator(
-          onRefresh: () async => setState(() {}),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              // لافتة الشرح وسقوف التحويل
-              Container(
+          onRefresh: _reloadFamilies,
+          // v16.46.3 (PERF-ROLES): CustomScrollView + SliverList.builder بدل
+          // ListView(children: [...rows.map(…)]) — البطاقات تُبنى كسلاسل كسولة.
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: A2Z.surfaceOf(context),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: A2Z.lineOf(context)),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // لافتة الشرح وسقوف التحويل
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: A2Z.surfaceOf(context),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: A2Z.lineOf(context)),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(SectionHead.iconForEmoji('👨‍👩‍👧'), size: 24, color: A2Z.primaryOf(context)),
+                            SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('سقوف التحويلات العائلية عبر الدول', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
+                                  SizedBox(height: 2),
+                                  Text('الحدود الشهرية: 2,000\$ للحسابات العادية و 5,000\$ للحسابات الموثقة كلياً (KYC)', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    Icon(SectionHead.iconForEmoji('👨‍👩‍👧'), size: 24, color: A2Z.primaryOf(context)),
-                    SizedBox(width: 12),
-                    Expanded(
+              ),
+              if (rows.isEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Container(
+                      padding: const EdgeInsets.all(32),
+                      decoration: BoxDecoration(
+                        color: A2Z.surfaceOf(context),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: A2Z.lineOf(context)),
+                      ),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('سقوف التحويلات العائلية عبر الدول', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
-                          SizedBox(height: 2),
-                          Text('الحدود الشهرية: 2,000\$ للحسابات العادية و 5,000\$ للحسابات الموثقة كلياً (KYC)', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
+                          Icon(SectionHead.iconForEmoji('👨‍👩‍👧'), size: 38, color: A2Z.primaryOf(context)),
+                          SizedBox(height: 8),
+                          Text('لا توجد مجموعات عائلية بعد', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
+                          SizedBox(height: 4),
+                          Text('ستظهر هنا سقوف التحويلات العائلية عبر الدول فور تكوين المجموعات', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
                         ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              if (rows.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(32),
-                  decoration: BoxDecoration(
-                    color: A2Z.surfaceOf(context),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: A2Z.lineOf(context)),
-                  ),
-                  child: Column(
-                    children: [
-                      Icon(SectionHead.iconForEmoji('👨‍👩‍👧'), size: 38, color: A2Z.primaryOf(context)),
-                      SizedBox(height: 8),
-                      Text('لا توجد مجموعات عائلية بعد', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.inkOf(context))),
-                      SizedBox(height: 4),
-                      Text('ستظهر هنا سقوف التحويلات العائلية عبر الدول فور تكوين المجموعات', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
-                    ],
                   ),
                 )
               else
-                ...rows.map((r) => _buildFamilyCard(r)),
-
-              const SizedBox(height: 8),
-              Center(
-        child: Text(' قراءة فقط — الرقابة على التحويلات العائلية للامتثال المالي الدولي', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverList.builder(
+                    itemCount: rows.length,
+                    itemBuilder: (BuildContext context, int i) => _buildFamilyCard(rows[i]),
+                  ),
+                ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 8),
+                      Center(
+                child: Text(' قراءة فقط — الرقابة على التحويلات العائلية للامتثال المالي الدولي', style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),

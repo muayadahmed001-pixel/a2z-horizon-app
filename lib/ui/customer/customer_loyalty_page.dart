@@ -13,6 +13,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 
 class LoyaltyPage extends StatefulWidget {
   const LoyaltyPage({super.key});
@@ -81,7 +82,20 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
             ),
             Expanded(
               child: _loading
-                  ? const LoadingView()
+                  // v16.46.3: هيكل بطاقات بدل الدوار — بطاقة المستوى وسلّمه
+                  // صورتان ثابتتان في الصفحة، فنرسمهما بصناديق A2ZSkeleton
+                  ? const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 8, 16, 32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          A2ZSkeleton(height: 150, radius: 18),
+                          SizedBox(height: 14),
+                          A2ZSkeleton(height: 110, radius: 18),
+                        ],
+                      ),
+                    )
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView(

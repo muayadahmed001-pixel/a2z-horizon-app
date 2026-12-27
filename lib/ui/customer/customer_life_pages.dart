@@ -4,12 +4,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../core/debounce.dart';
 import '../../core/format.dart';
 import '../../core/pay_pin.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 
 // ==================== مساعدات بصرية وثيم الفواتير والعائلة ====================
 const Map<String, String> _serviceIcons = {
@@ -231,9 +233,10 @@ class _FamilyPageState extends State<FamilyPage> {
                 }
                 if (snapGroup.connectionState == ConnectionState.waiting &&
                     !snapGroup.hasData) {
+                  // v16.46.3: هيكل بطاقة بدل الدوار — بطاقة المجموعة معروفة الشكل
                   return const Padding(
                     padding: EdgeInsets.symmetric(vertical: 40),
-                    child: LoadingView(),
+                    child: A2ZSkeleton(height: 110, radius: 20),
                   );
                 }
                 final group = snapGroup.data;
@@ -491,9 +494,10 @@ class _FamilyPageState extends State<FamilyPage> {
                           if (snapMem.connectionState ==
                                   ConnectionState.waiting &&
                               !snapMem.hasData) {
+                            // v16.46.3: هيكل قائمة أعضاء بدل الدوار
                             return const Padding(
                               padding: EdgeInsets.symmetric(vertical: 12),
-                              child: LoadingView(),
+                              child: A2ZSkeletonList(count: 3),
                             );
                           }
                           final members = snapMem.data ?? [];
@@ -866,7 +870,29 @@ class _FamilyFundSheetState extends State<_FamilyFundSheet> {
             }
             if (snap.connectionState == ConnectionState.waiting &&
                 !snap.hasData) {
-              return const SizedBox(height: 220, child: LoadingView());
+              // v16.46.3: هيكل شبكة الجيوب بدل الدوار (بطاقتان في صفّين)
+              return const SizedBox(
+                height: 220,
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: A2ZSkeleton(height: 100, radius: 16)),
+                        SizedBox(width: 10),
+                        Expanded(child: A2ZSkeleton(height: 100, radius: 16)),
+                      ],
+                    ),
+                    SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(child: A2ZSkeleton(height: 100, radius: 16)),
+                        SizedBox(width: 10),
+                        Expanded(child: A2ZSkeleton(height: 100, radius: 16)),
+                      ],
+                    ),
+                  ],
+                ),
+              );
             }
             final pockets = (snap.data ?? [])
                 .where((p) => p.currency != null)
@@ -1267,6 +1293,13 @@ class _BillsPageState extends State<BillsPage> {
     'غاز',
     'ألعاب وتطبيقات',
   ];
+  // v16.46.3 (أداء): بحث المزوّدين مراوَج — كل حرف كان يعيد بناء الصفحة
+  // فيستعلم FutureBuilder عن المزوّدين والمفضلة والفواتير من القاعدة (٣ استعلامات)
+  // لكل ضغطة. الآن يُعاد البناء بعد 350ms من آخر حرف، ورقم تسلسل يمنع نصاً
+  // قديماً من أن يُطبَّق بعد المسح.
+  final Debouncer _searchDebouncer =
+      Debouncer(delay: const Duration(milliseconds: 350));
+  int _searchSeq = 0;
 
   @override
   void initState() {
@@ -1276,8 +1309,31 @@ class _BillsPageState extends State<BillsPage> {
 
   @override
   void dispose() {
+    _searchDebouncer.dispose();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  /// يُقرأ النص من المتحكم في البناء — المؤجّل يعيد بناء الصفحة عند الهدوء فقط.
+  void _onSearchChanged(String v) {
+    // المسح (نص فارغ) فوري ولا ينتظر فترة الهدوء — القائمة تعود كاملة في الإطار التالي
+    if (v.trim().isEmpty) {
+      _clearSearch();
+      return;
+    }
+    final int seq = ++_searchSeq;
+    _searchDebouncer(() {
+      if (seq != _searchSeq || !mounted) return;
+      setState(() {});
+    });
+  }
+
+  /// مسح فوري يلغي أي إعادة بناء معلّقة.
+  void _clearSearch() {
+    _searchSeq++;
+    _searchDebouncer.cancel();
+    _searchCtrl.clear();
+    setState(() {});
   }
 
   @override
@@ -1358,7 +1414,9 @@ class _BillsPageState extends State<BillsPage> {
                 // حقل البحث
                 TextField(
                   controller: _searchCtrl,
-                  onChanged: (_) => setState(() {}),
+                  onChanged: _onSearchChanged,
+                  // زر «تم» على لوحة المفاتيح يطبّق البحث فوراً
+                  onSubmitted: (_) => _searchDebouncer.flush(),
                   decoration: InputDecoration(
                     hintText: 'ابحث عن مزود أو خدمة…',
                     prefixIcon: const Icon(Icons.search),
@@ -1366,10 +1424,7 @@ class _BillsPageState extends State<BillsPage> {
                         ? IconButton(
                             tooltip: 'مسح البحث',
                             icon: const Icon(Icons.close, size: 18),
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              setState(() {});
-                            },
+                            onPressed: _clearSearch,
                           )
                         : null,
                   ),
@@ -2086,7 +2141,34 @@ class _PayBillScreenState extends State<PayBillScreen> {
             }
             if (snap.connectionState == ConnectionState.waiting &&
                 !snap.hasData) {
-              return const LoadingView(label: 'جارٍ تحميل جيوبك…');
+              // v16.46.3: هيكل شبكة الجيوب بدل الدوار (بطاقتان في صفّين)
+              return Semantics(
+                container: true,
+                label: 'جارٍ تحميل جيوبك…',
+                excludeSemantics: true,
+                child: const SizedBox(
+                  height: 220,
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: A2ZSkeleton(height: 100, radius: 16)),
+                          SizedBox(width: 10),
+                          Expanded(child: A2ZSkeleton(height: 100, radius: 16)),
+                        ],
+                      ),
+                      SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(child: A2ZSkeleton(height: 100, radius: 16)),
+                          SizedBox(width: 10),
+                          Expanded(child: A2ZSkeleton(height: 100, radius: 16)),
+                        ],
+                      ),
+                    ],
+                  ),
+                      ),
+              );
             }
             final pockets = (snap.data ?? [])
                 .where((p) => p.currency != null)
@@ -3622,7 +3704,24 @@ class _EscrowPageState extends State<EscrowPage> {
             }
             if (snap.connectionState == ConnectionState.waiting &&
                 !snap.hasData) {
-              return const LoadingView();
+              // v16.46.3: هيكل بدل الدوار — بطاقة تعريفية ثم قائمة معروفة الشكل
+              return Semantics(
+                container: true,
+                label: 'جارٍ تحميل الضمانات…',
+                excludeSemantics: true,
+                child: const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      A2ZSkeleton(height: 96, radius: 16),
+                      SizedBox(height: 16),
+                      A2ZSkeletonList(count: 3),
+                    ],
+                  ),
+                ),
+              );
             }
             final links = snap.data ?? [];
             return ListView(
@@ -4073,7 +4172,24 @@ class _RecurringPageState extends State<RecurringPage> {
             }
             if (snap.connectionState == ConnectionState.waiting &&
                 !snap.hasData) {
-              return const LoadingView();
+              // v16.46.3: هيكل بدل الدوار — بطاقة تعريفية ثم قائمة معروفة الشكل
+              return Semantics(
+                container: true,
+                label: 'جارٍ تحميل الحوالات الدورية…',
+                excludeSemantics: true,
+                child: const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      A2ZSkeleton(height: 96, radius: 16),
+                      SizedBox(height: 16),
+                      A2ZSkeletonList(count: 3),
+                    ],
+                  ),
+                ),
+              );
             }
             final list = snap.data ?? [];
             return ListView(
@@ -4336,7 +4452,24 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
             }
             if (snap.connectionState == ConnectionState.waiting &&
                 !snap.hasData) {
-              return const LoadingView();
+              // v16.46.3: هيكل بدل الدوار — بطاقة تعريفية ثم قائمة معروفة الشكل
+              return Semantics(
+                container: true,
+                label: 'جارٍ تحميل العناوين…',
+                excludeSemantics: true,
+                child: const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      A2ZSkeleton(height: 96, radius: 16),
+                      SizedBox(height: 16),
+                      A2ZSkeletonList(count: 3),
+                    ],
+                  ),
+                ),
+              );
             }
             final list = snap.data ?? [];
             return ListView(

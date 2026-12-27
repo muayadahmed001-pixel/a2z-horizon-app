@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../data/models.dart' show User;
 import '../../state/app_state.dart';
 import '../common/premium.dart';
 import '../common/settings.dart';
@@ -164,7 +165,7 @@ class _AgentPortalState extends State<AgentPortal> {
 // ============================================================
 // التبويب 1: الرئيسية — ملخص جيوب الوكيل + إجراءات سريعة + تنبيهات
 // ============================================================
-class AgentHomeTab extends StatelessWidget {
+class AgentHomeTab extends StatefulWidget {
   final int pendingCount;
   final ValueChanged<int> onGoTab;
   /// فتح المحفظة بوضع محدد (0 = تغذية، 1 = استرداد) — كان «استرداد الرصيد» يفتح وضع التغذية
@@ -172,9 +173,18 @@ class AgentHomeTab extends StatelessWidget {
   const AgentHomeTab({super.key, required this.pendingCount, required this.onGoTab, required this.onOpenWallet});
 
   @override
+  State<AgentHomeTab> createState() => _AgentHomeTabState();
+}
+
+class _AgentHomeTabState extends State<AgentHomeTab> {
+  /// v16.46.3 (PERF-ROLES): يعاد تركيب محتوى الرئيسية عند السحب فقط فيعيد
+  /// القسمان (المحفظة/آخر الحركات) طلبيهما — لا مع كل notify كما كان.
+  int _reload = 0;
+
+  @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
-    final me = app.me;
+    // يشاهد me فقط (هوية الكائن تتغير عند تحديث الحساب) بدل كل حالة التطبيق
+    final User? me = context.select<AppState, User?>((AppState s) => s.me);
     if (me == null) {
       return const Scaffold(body: LoadingView(label: 'جارٍ تحميل حسابك…'));
     }
@@ -182,8 +192,13 @@ class AgentHomeTab extends StatelessWidget {
 
     return RefreshIndicator(
       color: cs.primary,
-      onRefresh: () async => app.bump(),
-      child: ListView(
+      onRefresh: () async {
+        context.read<AppState>().bump();
+        if (mounted) setState(() => _reload++);
+      },
+      child: KeyedSubtree(
+        key: ValueKey<int>(_reload),
+        child: ListView(
         padding: const EdgeInsets.fromLTRB(0, 0, 0, 28),
         children: [
           // ============ الترويسة المتدرجة الفاخرة ============
@@ -217,20 +232,20 @@ class AgentHomeTab extends StatelessWidget {
                         icon: Icons.south_west_rounded,
                         label: 'تغذية عميل',
                         tint: cs.primary,
-                        onTap: () => onOpenWallet(0),
+                        onTap: () => widget.onOpenWallet(0),
                       ),
                       _HomeQuickAction(
                         icon: Icons.north_east_rounded,
                         label: 'استرداد الرصيد',
                         tint: A2Z.warnOf(context),
-                        onTap: () => onOpenWallet(1),
+                        onTap: () => widget.onOpenWallet(1),
                       ),
                       _HomeQuickAction(
                         icon: Icons.pending_actions_rounded,
                         label: 'الطلبات',
                         tint: A2Z.infoOf(context),
-                        badge: pendingCount,
-                        onTap: () => onGoTab(1),
+                        badge: widget.pendingCount,
+                        onTap: () => widget.onGoTab(1),
                       ),
                       _HomeQuickAction(
                         icon: Icons.key_rounded,
@@ -242,7 +257,7 @@ class AgentHomeTab extends StatelessWidget {
                         icon: Icons.sync_alt_rounded,
                         label: 'التسويات',
                         tint: A2Z.okOf(context),
-                        onTap: () => onGoTab(2),
+                        onTap: () => widget.onGoTab(2),
                       ),
                     ],
                   ),
@@ -251,13 +266,13 @@ class AgentHomeTab extends StatelessWidget {
                 const SizedBox(height: 18),
 
                 // ============ تنبيه الطلبات المعلقة ============
-                if (pendingCount > 0)
+                if (widget.pendingCount > 0)
                   PremiumAlert(
                     type: PremiumAlertType.warning,
-                    title: 'لديك $pendingCount طلب معلق بحاجة لقرارك',
+                    title: 'لديك ${widget.pendingCount} طلب معلق بحاجة لقرارك',
                     message: 'طلبات تغذية واسترداد من المستخدمين بانتظار اعتمادك — نفّذها فوراً لخدمة عملائك.',
                     action: TextButton(
-                      onPressed: () => onGoTab(1),
+                      onPressed: () => widget.onGoTab(1),
                       child: const Text('مراجعة ←', style: TextStyle(fontWeight: FontWeight.w600)),
                     ),
                   ).animate().fadeIn(duration: const Duration(milliseconds: 400))
@@ -271,7 +286,7 @@ class AgentHomeTab extends StatelessWidget {
                 const SizedBox(height: 18),
 
                 // ============ ملخص محفظة الوكيل ============
-                _HomeWalletSummary(),
+                _HomeWalletSummary(reloadToken: widget.pendingCount),
 
                 const SizedBox(height: 18),
 
@@ -290,11 +305,12 @@ class AgentHomeTab extends StatelessWidget {
                 const SizedBox(height: 18),
 
                 // ============ آخر الحركات ============
-                _HomeRecentHistory(onGoAll: () => onGoTab(3)),
+                _HomeRecentHistory(onGoAll: () => widget.onGoTab(3), reloadToken: widget.pendingCount),
               ],
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -379,12 +395,20 @@ class _HomeQuickAction extends StatelessWidget {
 
 /// ملخص مختصر لجيوب الوكيل في الرئيسية (بطاقات أفقية)
 class _HomeWalletSummary extends StatelessWidget {
+  /// v16.46.3 (PERF-ROLES): يُعاد جلب المحفظة عند تغيّره (عدد المعلقة من
+  /// الرئيسية) وعند إعادة تركيب القسم (سحب التحديث) — لا مع كل notify.
+  final Object? reloadToken;
+  const _HomeWalletSummary({this.reloadToken});
+
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
+    // v16.46.3 (PERF-ROLES): كان FutureBuilder(future: app.fetchAgentWallet()) في
+    // build يعيد طلب GET للمحفظة مع كل notify (استطلاع كل ٢٥ ث وكل حركة).
+    final app = context.read<AppState>();
     final cs = Theme.of(context).colorScheme;
-    return FutureBuilder<Map<String, dynamic>>(
-      future: app.fetchAgentWallet(),
+    return A2ZMemoFuture<Map<String, dynamic>>(
+      reloadToken: reloadToken,
+      loader: () => app.fetchAgentWallet(),
       builder: (context, snap) {
         // الهيكل يظهر فقط عند غياب البيانات — لا وميض عند كل تحديث
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
@@ -584,11 +608,14 @@ class _PocketTile extends StatelessWidget {
 /// آخر الحركات في الرئيسية (3 عناصر + عرض الكل)
 class _HomeRecentHistory extends StatelessWidget {
   final VoidCallback onGoAll;
-  const _HomeRecentHistory({required this.onGoAll});
+
+  /// v16.46.3 (PERF-ROLES): يعاد الجلب عند السحب (إعادة تركيب القسم) أو تغيّر العدد.
+  final Object? reloadToken;
+  const _HomeRecentHistory({required this.onGoAll, this.reloadToken});
 
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
+    final app = context.read<AppState>();
     final cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -604,8 +631,9 @@ class _HomeRecentHistory extends StatelessWidget {
         ),
         PremiumCard(
           padding: const EdgeInsets.symmetric(vertical: 4),
-          child: FutureBuilder<List<Map<String, dynamic>>>(
-            future: app.fetchAgentHistory(),
+          child: A2ZMemoFuture<List<Map<String, dynamic>>>(
+            reloadToken: reloadToken,
+            loader: () => app.fetchAgentHistory(),
             builder: (context, snap) {
               if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
                 return const Padding(padding: EdgeInsets.all(12), child: SkeletonList(count: 3));
@@ -646,99 +674,107 @@ class _HomeRecentHistory extends StatelessWidget {
 // ============================================================
 // التبويب 2: الطلبات — فلترة + اعتماد/رفض
 // ============================================================
-class AgentRequestsTab extends StatelessWidget {
+class AgentRequestsTab extends StatefulWidget {
   final String filter;
   final ValueChanged<String> onFilter;
   final ValueChanged<int> onPendingCount;
   const AgentRequestsTab({super.key, required this.filter, required this.onFilter, required this.onPendingCount});
 
   @override
+  State<AgentRequestsTab> createState() => _AgentRequestsTabState();
+}
+
+class _AgentRequestsTabState extends State<AgentRequestsTab> {
+  /// v16.46.3 (PERF-ROLES): يُعاد جلب الطلبات عند السحب أو بعد اعتماد/رفض —
+  /// كان FutureBuilder(future: app.fetchAgentRequests()) في build يعيد طلب GET
+  /// مع كل notify (استطلاع كل ٢٥ ث، كل مزامنة وكل حركة) ويومض التحميل.
+  int _reload = 0;
+
+  @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
     final cs = Theme.of(context).colorScheme;
-    return RefreshIndicator(
+    return A2ZMemoRefresh<List<Map<String, dynamic>>>(
       color: cs.primary,
-      onRefresh: () async => app.bump(),
-      child: FutureBuilder<List<Map<String, dynamic>>>(
-        future: app.fetchAgentRequests(),
-        builder: (context, snap) {
-          // بلّغ الشريط بعدد المعلقة عند وصول البيانات
-          if (snap.hasData) {
-            final c = snap.data!.where((r) => (r['status'] ?? '') == 'PENDING').length;
-            WidgetsBinding.instance.addPostFrameCallback((_) => onPendingCount(c));
-          }
-          Widget body;
-          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-            body = ListView(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-              children: const [
-                PremiumSectionHead(icon: Icons.pending_actions_rounded, title: 'طلبات التغذية والاسترداد', sub: 'جارٍ الجلب…'),
-                SkeletonListTile(),
-                SkeletonListTile(),
-                SkeletonListTile(),
-                SkeletonListTile(),
-              ],
-            );
-          } else if (snap.hasError) {
-            body = ListView(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-              children: [
-                const PremiumSectionHead(icon: Icons.pending_actions_rounded, title: 'طلبات التغذية والاسترداد', sub: 'اعتمد أو ارفض — التنفيذ فوري بقيد مزدوج'),
-                PremiumAlert(
-                  type: PremiumAlertType.danger,
-                  title: 'تعذر جلب الطلبات',
-                  message: 'تحقق من الاتصال بالخادم ثم اسحب للأسفل للتحديث.',
-                ),
-              ],
-            );
-          } else {
-            final all = snap.data ?? [];
-            final requests = filter == 'ALL' ? all : all.where((r) => (r['status'] ?? '') == filter).toList();
-            final cPending = all.where((r) => (r['status'] ?? '') == 'PENDING').length;
-            final cApproved = all.where((r) => (r['status'] ?? '') == 'APPROVED').length;
-            final cRejected = all.where((r) => (r['status'] ?? '') == 'REJECTED').length;
-            body = ListView(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-              children: [
-                PremiumSectionHead(
-                  icon: Icons.pending_actions_rounded,
-                  title: 'طلبات التغذية والاسترداد',
-                  sub: 'اعتمد أو ارفض — التنفيذ فوري بقيد مزدوج',
-                ),
-                Wrap(
-                  spacing: 7,
-                  runSpacing: 7,
-                  children: [
-                    PremiumFilterChip(label: 'المعلقة', active: filter == 'PENDING', count: cPending, onTap: () => onFilter('PENDING')),
-                    PremiumFilterChip(label: 'المنفذة', active: filter == 'APPROVED', count: cApproved, onTap: () => onFilter('APPROVED')),
-                    PremiumFilterChip(label: 'المرفوضة', active: filter == 'REJECTED', count: cRejected, onTap: () => onFilter('REJECTED')),
-                    PremiumFilterChip(label: 'الكل', active: filter == 'ALL', onTap: () => onFilter('ALL')),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                if (requests.isEmpty)
-                  PremiumEmpty(
-                    icon: Icons.mark_email_read_rounded,
-                    title: 'لا توجد طلبات في هذا التصنيف',
-                    sub: 'الطلبات الجديدة من المستخدمين ستظهر هنا مباشرة',
-                  )
-                else
-                  ...requests.map((r) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: _RequestCard(request: r),
-                      )),
-                const SizedBox(height: 16),
-                PremiumAlert(
-                  type: PremiumAlertType.info,
-                  title: 'كيف يعمل الاعتماد؟',
-                  message: 'الاعتماد ينفذ قيداً مزدوجاً حقيقياً فوراً: التغذية خصم من جليبتك وإضافة لجيب المستخدم، والاسترداد العكس مع صرفك النقدي. لا يمكن التغذية لحسابك الشخصي مطلقاً.',
-                ),
-              ],
-            );
-          }
-          return body;
-        },
-      ),
+      reloadToken: (widget.filter, _reload),
+      onRefresh: () async => context.read<AppState>().bump(),
+      loader: () => context.read<AppState>().fetchAgentRequests(),
+      builder: (context, snap) {
+        // بلّغ الشريط بعدد المعلقة عند وصول البيانات
+        if (snap.hasData) {
+          final c = snap.data!.where((r) => (r['status'] ?? '') == 'PENDING').length;
+          WidgetsBinding.instance.addPostFrameCallback((_) => widget.onPendingCount(c));
+        }
+        Widget body;
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+          body = ListView(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+            children: const [
+              PremiumSectionHead(icon: Icons.pending_actions_rounded, title: 'طلبات التغذية والاسترداد', sub: 'جارٍ الجلب…'),
+              SkeletonListTile(),
+              SkeletonListTile(),
+              SkeletonListTile(),
+              SkeletonListTile(),
+            ],
+          );
+        } else if (snap.hasError) {
+          body = ListView(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+            children: [
+              const PremiumSectionHead(icon: Icons.pending_actions_rounded, title: 'طلبات التغذية والاسترداد', sub: 'اعتمد أو ارفض — التنفيذ فوري بقيد مزدوج'),
+              PremiumAlert(
+                type: PremiumAlertType.danger,
+                title: 'تعذر جلب الطلبات',
+                message: 'تحقق من الاتصال بالخادم ثم اسحب للأسفل للتحديث.',
+              ),
+            ],
+          );
+        } else {
+          final all = snap.data ?? [];
+          final requests = widget.filter == 'ALL' ? all : all.where((r) => (r['status'] ?? '') == widget.filter).toList();
+          final cPending = all.where((r) => (r['status'] ?? '') == 'PENDING').length;
+          final cApproved = all.where((r) => (r['status'] ?? '') == 'APPROVED').length;
+          final cRejected = all.where((r) => (r['status'] ?? '') == 'REJECTED').length;
+          body = ListView(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+            children: [
+              PremiumSectionHead(
+                icon: Icons.pending_actions_rounded,
+                title: 'طلبات التغذية والاسترداد',
+                sub: 'اعتمد أو ارفض — التنفيذ فوري بقيد مزدوج',
+              ),
+              Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                children: [
+                  PremiumFilterChip(label: 'المعلقة', active: widget.filter == 'PENDING', count: cPending, onTap: () => widget.onFilter('PENDING')),
+                  PremiumFilterChip(label: 'المنفذة', active: widget.filter == 'APPROVED', count: cApproved, onTap: () => widget.onFilter('APPROVED')),
+                  PremiumFilterChip(label: 'المرفوضة', active: widget.filter == 'REJECTED', count: cRejected, onTap: () => widget.onFilter('REJECTED')),
+                  PremiumFilterChip(label: 'الكل', active: widget.filter == 'ALL', onTap: () => widget.onFilter('ALL')),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (requests.isEmpty)
+                PremiumEmpty(
+                  icon: Icons.mark_email_read_rounded,
+                  title: 'لا توجد طلبات في هذا التصنيف',
+                  sub: 'الطلبات الجديدة من المستخدمين ستظهر هنا مباشرة',
+                )
+              else
+                ...requests.map((r) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _RequestCard(request: r, onChanged: () { if (mounted) setState(() => _reload++); }),
+                    )),
+              const SizedBox(height: 16),
+              PremiumAlert(
+                type: PremiumAlertType.info,
+                title: 'كيف يعمل الاعتماد؟',
+                message: 'الاعتماد ينفذ قيداً مزدوجاً حقيقياً فوراً: التغذية خصم من جليبتك وإضافة لجيب المستخدم، والاسترداد العكس مع صرفك النقدي. لا يمكن التغذية لحسابك الشخصي مطلقاً.',
+              ),
+            ],
+          );
+        }
+        return body;
+      },
     );
   }
 }
@@ -748,7 +784,11 @@ class AgentRequestsTab extends StatelessWidget {
 // ============================================================
 class _RequestCard extends StatefulWidget {
   final Map<String, dynamic> request;
-  const _RequestCard({required this.request});
+
+  /// v16.46.3 (PERF-ROLES): يُستدعى بعد الاعتماد/الرفض لتعيد القائمة الجلب
+  /// (لم تعد تُجلب تلقائياً مع كل notify).
+  final VoidCallback? onChanged;
+  const _RequestCard({required this.request, this.onChanged});
 
   @override
   State<_RequestCard> createState() => _RequestCardState();
@@ -821,7 +861,10 @@ class _RequestCardState extends State<_RequestCard> {
     if (!mounted) return;
     setState(() => _busy = false);
     toast(context, _friendlyMsg(r.message, approve ? 'تعذر اعتماد الطلب — تحقق من الاتصال' : 'تعذر رفض الطلب — تحقق من الاتصال'), error: !r.ok);
-    if (r.ok) HapticFeedback.mediumImpact();
+    if (r.ok) {
+      HapticFeedback.mediumImpact();
+      widget.onChanged?.call();
+    }
   }
 
   Future<String?> _askNote() async {
@@ -995,7 +1038,11 @@ class _RequestCardState extends State<_RequestCard> {
           Align(
             alignment: AlignmentDirectional.centerEnd,
             child: TextButton.icon(
-              onPressed: () => showAgentRequestChatSheet(context, r, onSent: () => context.read<AppState>().bump()),
+              onPressed: () => showAgentRequestChatSheet(context, r, onSent: () {
+                // v16.46.3: إرسال رسالة يعيد جلب القائمة صراحةً (لم تعد تتبع كل notify)
+                context.read<AppState>().bump();
+                widget.onChanged?.call();
+              }),
               icon: const Icon(Icons.chat_bubble_outline_rounded, size: 16),
               label: const Text('سجل الدردشة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
             ),
@@ -1076,6 +1123,10 @@ class AgentWalletTab extends StatefulWidget {
 class _AgentWalletTabState extends State<AgentWalletTab> {
   late int _directMode; // 0 = تغذية، 1 = استرداد
 
+  /// v16.46.3 (PERF-ROLES): يُعاد جلب الجيوب/التسويات عند السحب أو بعد عملية
+  /// مباشرة/طلب تسوية — كان FutureBuilder في build يعيد طلبين GET مع كل notify.
+  int _reload = 0;
+
   @override
   void initState() {
     super.initState();
@@ -1096,11 +1147,15 @@ class _AgentWalletTabState extends State<AgentWalletTab> {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
+    // يشاهد me فقط بدل كل حالة التطبيق (الجيوب لها طلبها المحفوظ أدناه)
+    final User? me = context.select<AppState, User?>((AppState s) => s.me);
     final cs = Theme.of(context).colorScheme;
     return RefreshIndicator(
       color: cs.primary,
-      onRefresh: () async => app.bump(),
+      onRefresh: () async {
+        context.read<AppState>().bump();
+        if (mounted) setState(() => _reload++);
+      },
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
         children: [
@@ -1111,7 +1166,8 @@ class _AgentWalletTabState extends State<AgentWalletTab> {
           ),
 
           // ============ تفصيل الجيوب ============
-          _PocketsDetail(),
+          // (me مطلوب فقط لعرض الاسم في رأس المحفظة؛ الجيوب من الطلب المحفوظ)
+          _PocketsDetail(reloadToken: (me?.id, _reload)),
           const SizedBox(height: 14),
 
           // ============ قاعدة السند — مطابقة الاسم (REQ 30/11) ============
@@ -1137,7 +1193,13 @@ class _AgentWalletTabState extends State<AgentWalletTab> {
             onChanged: _setMode,
           ),
           const SizedBox(height: 12),
-          _DirectOpCard(key: ValueKey('direct-$_directMode'), mode: _directMode == 0 ? 'FUND' : 'REFUND'),
+          _DirectOpCard(
+            key: ValueKey('direct-$_directMode'),
+            mode: _directMode == 0 ? 'FUND' : 'REFUND',
+            onChanged: () {
+              if (mounted) setState(() => _reload++);
+            },
+          ),
           const SizedBox(height: 18),
 
           // ============ التسويات مع الإدارة ============
@@ -1146,9 +1208,13 @@ class _AgentWalletTabState extends State<AgentWalletTab> {
             title: 'التسويات مع الإدارة',
             sub: 'حركة السيولة الفعلية بينك وبين الإدارة',
           ),
-          const _SettleRequestCard(),
+          _SettleRequestCard(
+            onChanged: () {
+              if (mounted) setState(() => _reload++);
+            },
+          ),
           const SizedBox(height: 14),
-          _SettlementsList(),
+          _SettlementsList(reloadToken: _reload),
         ],
       ),
     );
@@ -1157,11 +1223,17 @@ class _AgentWalletTabState extends State<AgentWalletTab> {
 
 /// تفصيل جيوب الوكيل بشكل كامل
 class _PocketsDetail extends StatelessWidget {
+  /// v16.46.3 (PERF-ROLES): يعاد الجلب عند تغيّر الرمز (سحب/عملية مباشرة)
+  /// أو إعادة التركيب — لا مع كل notify كما كان.
+  final Object? reloadToken;
+  const _PocketsDetail({this.reloadToken});
+
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
-    return FutureBuilder<Map<String, dynamic>>(
-      future: app.fetchAgentWallet(),
+    final app = context.read<AppState>();
+    return A2ZMemoFuture<Map<String, dynamic>>(
+      reloadToken: reloadToken,
+      loader: () => app.fetchAgentWallet(),
       builder: (context, snap) {
         // الهيكل يظهر فقط عند غياب البيانات — لا وميض عند كل تحديث
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
@@ -1259,7 +1331,10 @@ class _PocketsDetail extends StatelessWidget {
 // ============================================================
 class _DirectOpCard extends StatefulWidget {
   final String mode;
-  const _DirectOpCard({super.key, required this.mode});
+
+  /// v16.46.3 (PERF-ROLES): بعد نجاح العملية يعيد الجيوب والقوائم الجلب صراحةً.
+  final VoidCallback? onChanged;
+  const _DirectOpCard({super.key, required this.mode, this.onChanged});
 
   @override
   State<_DirectOpCard> createState() => _DirectOpCardState();
@@ -1330,6 +1405,7 @@ class _DirectOpCardState extends State<_DirectOpCard> {
         _noteCtrl.clear();
         _phoneCtrl.clear();
         _authCodeCtrl.clear();
+        widget.onChanged?.call();
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -1481,7 +1557,10 @@ class _DirectOpCardState extends State<_DirectOpCard> {
 // بطاقة طلب التسوية مع الإدارة
 // ============================================================
 class _SettleRequestCard extends StatefulWidget {
-  const _SettleRequestCard();
+  const _SettleRequestCard({this.onChanged});
+
+  /// يُستدعى بعد نجاح إرسال طلب التسوية — ليعيد الأب تحميل قائمة التسويات.
+  final VoidCallback? onChanged;
 
   @override
   State<_SettleRequestCard> createState() => _SettleRequestCardState();
@@ -1550,6 +1629,7 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
     setState(() => _busy = false);
     toast(context, _friendlyMsg(r.message, 'تعذر إرسال طلب التسوية — تحقق من الاتصال'), error: !r.ok);
     if (r.ok) {
+      widget.onChanged?.call();
       HapticFeedback.mediumImpact();
       _amountCtrl.clear();
     }
@@ -1660,13 +1740,18 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
 
 /// سجل التسويات
 class _SettlementsList extends StatelessWidget {
+  /// v16.46.3 (PERF-ROLES): يعاد الجلب عند تغيّر الرمز (سحب/طلب تسوية) — لا مع كل notify.
+  final Object? reloadToken;
+  const _SettlementsList({this.reloadToken});
+
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
+    final app = context.read<AppState>();
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: app.fetchAgentSettlements(),
+    return A2ZMemoFuture<List<Map<String, dynamic>>>(
+      reloadToken: reloadToken,
+      loader: () => app.fetchAgentSettlements(),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
           return const SkeletonList(count: 3);

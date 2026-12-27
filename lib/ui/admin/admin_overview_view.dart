@@ -12,9 +12,10 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 import '../design/a2z_responsive.dart';
 
-class AdminOverviewView extends StatelessWidget {
+class AdminOverviewView extends StatefulWidget {
   final ValueChanged<int> onNavigateTab;
   final VoidCallback? onOpenAmanah;
 
@@ -25,18 +26,45 @@ class AdminOverviewView extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
+  State<AdminOverviewView> createState() => _AdminOverviewViewState();
+}
 
-    return FutureBuilder<AdminOverviewData>(
-      future: app.repo.adminOverview(),
+class _AdminOverviewViewState extends State<AdminOverviewView> {
+  /// يتغيّر فقط عند سحب التحديث/إعادة المحاولة فيعيد A2ZMemoFuture الاستعلام.
+  int _reloadToken = 0;
+
+  /// نفس ما كان يفعله bump (تحديث حالة التطبيق) + إعادة استعلام اللوحة نفسها.
+  void _refresh() {
+    context.read<AppState>().bump();
+    setState(() => _reloadToken++);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // v16.46.3 (PERF-ROLES): كان watch<AppState> + استعلام adminOverview() داخل
+    // build يعيد الاستعلام الكامل مع كل notify (كل ٢٥ ث…) — الآن الاستعلام
+    // يُنفَّذ عند التركيب وعند السحب فقط، ويُعاد بناء زر الثيم عند تغيّر الوضع.
+    final app = context.read<AppState>();
+    final bool isNight = context.select<AppState, bool>((s) => s.isNight);
+
+    return A2ZMemoFuture<AdminOverviewData>(
+      reloadToken: _reloadToken,
+      loader: () => app.repo.adminOverview(),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-          return const LoadingView(label: 'جارٍ جلب نبض مركز القيادة…');
+          // هيكل تحميل يشبه بنية اللوحة بدل دوّار وسط الشاشة
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            children: const <Widget>[
+              A2ZSkeleton(height: 120, radius: 16),
+              SizedBox(height: 16),
+              A2ZSkeletonList(count: 3),
+            ],
+          );
         }
         // فشل التحميل: بطاقة خطأ واضحة بزر إعادة محاولة بدل دوّار أبدي
         if (snap.hasError) {
-          return ErrorRetryCard(label: 'تعذر تحميل مركز القيادة', onRetry: () => app.bump());
+          return ErrorRetryCard(label: 'تعذر تحميل مركز القيادة', onRetry: _refresh);
         }
         if (!snap.hasData) {
           return const LoadingView(label: 'جارٍ جلب نبض مركز القيادة…');
@@ -47,7 +75,7 @@ class AdminOverviewView extends StatelessWidget {
         final allPassed = checksPassed == data.checks.length && data.checks.isNotEmpty;
 
         return RefreshIndicator(
-          onRefresh: () async => app.bump(),
+          onRefresh: () async => _refresh(),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
@@ -59,8 +87,8 @@ class AdminOverviewView extends StatelessWidget {
                   const Spacer(),
                   // QA: الهدف اللمسي 44×44 صريحاً (افتراضي M3 = 40×40 مرئي ملاصق للحافة)
                   IconButton(
-                    icon: Icon(app.isNight ? Icons.wb_sunny_rounded : Icons.nightlight_round, size: 22),
-                    tooltip: app.isNight ? 'الوضع الفاتح' : 'الوضع الليلي',
+                    icon: Icon(isNight ? Icons.wb_sunny_rounded : Icons.nightlight_round, size: 22),
+                    tooltip: isNight ? 'الوضع الفاتح' : 'الوضع الليلي',
                     onPressed: app.toggleTheme,
                     style: IconButton.styleFrom(
                       fixedSize: const Size(44, 44),
@@ -297,7 +325,7 @@ class AdminOverviewView extends StatelessWidget {
           value: Money.fmtInt(data.usersTotal),
           sub: 'جديد اليوم: ${Money.fmtInt(data.usersNewToday)} • موثق: ${Money.fmtInt(data.kyc['VERIFIED'] ?? 0)}',
           color: A2Z.primaryOf(context),
-          onTap: () => onNavigateTab(4), // Users tab
+          onTap: () => widget.onNavigateTab(4), // Users tab
         ),
         _buildKpiCard(
           context,
@@ -308,7 +336,7 @@ class AdminOverviewView extends StatelessWidget {
           color: A2Z.primaryOf(context),
           // المتاجر تُنشأ من طلبات الانضمام التجاري المعتمدة — قسم «الانضمام التجاري»
           // داخل تبويب «المزيد» (لا يوجد تبويب متاجر مستقل)
-          onTap: () => onNavigateTab(4),
+          onTap: () => widget.onNavigateTab(4),
         ),
         _buildKpiCard(
           context,
@@ -317,7 +345,7 @@ class AdminOverviewView extends StatelessWidget {
           value: Money.fmtInt(data.ordersToday),
           sub: 'من إجمالي ${Money.fmtInt(data.ordersTotal)} طلباً على المنصة',
           color: A2Z.warnOf(context),
-          onTap: () => onNavigateTab(3), // Orders
+          onTap: () => widget.onNavigateTab(3), // Orders
         ),
         _buildKpiCard(
           context,
@@ -329,7 +357,7 @@ class AdminOverviewView extends StatelessWidget {
               ? 'إجمالي ${Money.fmtInt(data.entriesTotal)} • حجم اليوم ≈ \$${Money.fmtInt(data.todayVolumeUsd.round())}'
               : 'من إجمالي ${Money.fmtInt(data.entriesTotal)} قيداً دفترياً',
           color: A2Z.okOf(context),
-          onTap: () => onNavigateTab(1), // Banking
+          onTap: () => widget.onNavigateTab(1), // Banking
         ),
       ],
     ),
@@ -540,7 +568,7 @@ class AdminOverviewView extends StatelessWidget {
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              onPressed: onOpenAmanah ?? () => onNavigateTab(2),
+              onPressed: widget.onOpenAmanah ?? () => widget.onNavigateTab(2),
               icon: const Icon(Icons.arrow_back, size: 14),
               label: const Text('تشغيل الفحص الرسمي المسجَّل والأمانة'),
             ),
@@ -715,7 +743,7 @@ class AdminOverviewView extends StatelessWidget {
             itemBuilder: (context, idx) {
               final it = navItems[idx];
               return InkWell(
-                onTap: () => onNavigateTab(it['tab'] as int),
+                onTap: () => widget.onNavigateTab(it['tab'] as int),
                 borderRadius: BorderRadius.circular(14),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),

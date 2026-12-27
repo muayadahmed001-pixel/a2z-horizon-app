@@ -23,6 +23,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 import '../common/geo_qr_views.dart';
 import 'customer_ops.dart' show PocketPicker;
 
@@ -230,7 +231,9 @@ class _VouchersPageState extends State<VouchersPage> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final me = context.watch<AppState>().me;
+    // v16.46.3 (أداء): الصفحة تقرأ me فقط — select بدل watch فلا تُعاد بناءها
+    // مع كل notifyListeners (سلة/أرصدة) بل عند تغيّر المستخدم فقط
+    final me = context.select<AppState, User?>((s) => s.me);
     final mine = _items.where((v) => v.senderUserId == me?.id).toList();
     final received = _items.where((v) => v.senderUserId != me?.id).toList();
 
@@ -273,7 +276,13 @@ class _VouchersPageState extends State<VouchersPage> with SingleTickerProviderSt
           ),
           Expanded(
             child: _loading
-                ? const Center(child: LoadingView())
+                // v16.46.3: هيكل قائمة بدل الدوار — القسائم بطاقات معروفة الشكل
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(16, 24, 16, 32),
+                      child: A2ZSkeletonList(count: 3),
+                    ),
+                  )
                 : TabBarView(
                     controller: _tabs,
                     children: [
@@ -302,7 +311,7 @@ class _VouchersPageState extends State<VouchersPage> with SingleTickerProviderSt
           for (final v in list)
             VoucherCard(
               v: v,
-              isSender: v.senderUserId == context.watch<AppState>().me?.id,
+              isSender: v.senderUserId == context.select<AppState, User?>((s) => s.me)?.id,
               onChanged: _load,
             ),
         ],

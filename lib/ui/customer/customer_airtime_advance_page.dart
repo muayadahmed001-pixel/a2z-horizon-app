@@ -15,6 +15,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 import 'customer_ops.dart' show PocketPicker;
 
 class AirtimeAdvancePage extends StatefulWidget {
@@ -78,7 +79,11 @@ class _AirtimeAdvancePageState extends State<AirtimeAdvancePage> {
             ),
             Expanded(
               child: _loading
-                  ? const LoadingView()
+                  // v16.46.3: هيكل قائمة بدل الدوار — السجل قائمة صفوف معروفة
+                  ? const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 16, 16, 32),
+                      child: A2ZSkeletonList(count: 3),
+                    )
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView(

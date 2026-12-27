@@ -11,11 +11,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/debounce.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 
 /// نوع المستند المقدَّم (v17) — الرمز الخام لا يظهر للمدير
 const Map<String, String> _kycDocTypeLabels = {
@@ -90,21 +92,51 @@ class _KycQueueTabState extends State<_KycQueueTab> {
   // مفاتيح نصية: id قد يكون uuid من الخادم أو رقماً محلياً
   final Map<String, String> _reasons = {};
 
+  /// v16.46.3 (PERF-ROLES): طلب الخادم (طابور التوثيق) يُنشأ مرة عند التركيب
+  /// ويعاد فقط عند السحب أو بعد قرار — كان FutureBuilder في build يعيد طلب
+  /// GET /kyc/queue مع كل notifyListeners (استطلاع كل ٢٥ ث، كل مزامنة وحركة).
+  late Future<List<Map<String, dynamic>>> _queueFuture = context.read<AppState>().adminFetchKycQueue();
+
+  Future<void> _reload() async {
+    if (!mounted) return;
+    final Future<List<Map<String, dynamic>>> next = context.read<AppState>().adminFetchKycQueue();
+    setState(() => _queueFuture = next);
+    try {
+      await next;
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
+    final app = context.read<AppState>();
 
     return RefreshIndicator(
-      onRefresh: () async => app.bump(),
+      // bump يحدّث باقي حالة التطبيق كما كان؛ _reload يعيد جلب الطابور نفسه
+      // ويُبقي مؤشر السحب حتى وصول البيانات (كان يسقط فوراً قبل اكتمال الطلب).
+      onRefresh: () async {
+        app.bump();
+        await _reload();
+      },
       // v15.4.3: الخادم أولاً ثم الجهاز — عبر AppState (adminFetchKycQueue)
       child: FutureBuilder<List<Map<String, dynamic>>>(
-        future: app.adminFetchKycQueue(),
+        future: _queueFuture,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-            return const LoadingView(label: 'جارٍ جلب طلبات التوثيق…');
+            // هيكل تحميل بدل دوّار وسط الشاشة (نفس بنية البطاقات القادمة)
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: const <Widget>[
+                A2ZSkeleton(height: 84, radius: 16),
+                SizedBox(height: 16),
+                A2ZSkeletonList(count: 3),
+              ],
+            );
           }
           if (snap.hasError) {
-            return ErrorRetryCard(label: 'تعذر تحميل طلبات التوثيق', onRetry: () => app.bump());
+            return ErrorRetryCard(label: 'تعذر تحميل طلبات التوثيق', onRetry: () {
+              app.bump();
+              _reload();
+            });
           }
           final users = (snap.data ?? []).map(_KycRow.fromMap).toList();
 
@@ -410,6 +442,8 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                             backgroundColor: res.ok ? A2Z.okOf(context) : A2Z.destructiveOf(context),
                           ));
                           app.bump();
+                          // الطابور يُعاد جلبه صراحةً (لم يعد يعاد مع كل notify)
+                          _reload();
                         } catch (_) {
                           messenger.showSnackBar(SnackBar(
                             content: const Text('تعذر تنفيذ قرار التوثيق — تحقق من الاتصال وحاول مجدداً'),
@@ -613,17 +647,60 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
   String _roleFilter = 'ALL';
   String _kycFilter = 'ALL';
 
+  /// v16.46.3 (PERF-ROLES): البحث في الدليل يُفلِّر كل المستخدمين مع كل حرف —
+  /// مراوغة ٣٥٠ مللي ثانية تمنع إعادة التصفية والبناء مع كل ضغطة مفتاح.
+  final Debouncer _d = Debouncer();
+
+  /// دليل المستخدمين يُستعلم مرة عند التركيب ويعاد فقط عند السحب — كان
+  /// FutureBuilder في build يعيد استعلام كل المستخدمين مع كل notify (كل ٢٥ ث).
+  late Future<List<User>> _usersFuture = context.read<AppState>().repo.users();
+
+  Future<void> _reload() async {
+    if (!mounted) return;
+    final Future<List<User>> next = context.read<AppState>().repo.users();
+    setState(() => _usersFuture = next);
+    try {
+      await next;
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _d.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
+    final app = context.read<AppState>();
 
     return RefreshIndicator(
-      onRefresh: () async => app.bump(),
+      // bump يحدّث باقي حالة التطبيق كما كان؛ _reload يعيد جلب الدليل نفسه
+      // ويُبقي مؤشر السحب حتى وصول البيانات.
+      onRefresh: () async {
+        app.bump();
+        await _reload();
+      },
       child: FutureBuilder<List<User>>(
-        future: app.repo.users(),
+        future: _usersFuture,
         builder: (context, snap) {
-          if (!snap.hasData) return const LoadingView(label: 'جارٍ جلب المستخدمين…');
-          if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل دليل المستخدمين', error: snap.error, onRetry: () => app.bump()); // QA: دوّار أبدي عند الخطأ
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            // هيكل تحميل يشبه بنية الدليل (إحصاءات + صفوف) بدل دوّار
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: const <Widget>[
+                A2ZSkeleton(height: 56, radius: 14),
+                SizedBox(height: 16),
+                A2ZSkeletonList(count: 4),
+              ],
+            );
+          }
+          if (snap.hasError) {
+            return ErrorRetryCard(label: 'تعذر تحميل دليل المستخدمين', error: snap.error, onRetry: () {
+              app.bump();
+              _reload();
+            });
+          }
           final allUsers = snap.data ?? [];
 
           // الفلترة الفورية
@@ -647,213 +724,249 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
           final statsSubmitted = allUsers.where((u) => u.isSubmitted).length;
           final statsAdmins = allUsers.where((u) => u.role == 'ADMIN').length;
 
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              // إحصاءات المستخدمين المصغرة (MiniStats)
-              Row(
-                children: [
-                  _statCard('إجمالي المستخدمين', '$statsTotal', '👥', A2Z.primaryOf(context)),
-                  const SizedBox(width: 8),
-                  _statCard('موثّقون (KYC)', '$statsVerified', '✅', A2Z.okOf(context)),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  _statCard('قيد المراجعة', '$statsSubmitted', '⏳', A2Z.warnOf(context)),
-                  const SizedBox(width: 8),
-                  _statCard('مديرو المنصة', '$statsAdmins', '🛡️', A2Z.primaryOf(context)),
-                ],
-              ),
-              const SizedBox(height: 14),
+          // v16.46.3 (PERF-ROLES): CustomScrollView + SliverList.builder — كانت
+          // ListView(children: filtered.map(…)) تبني كل بطاقات المستخدمين (قد
+          // يكونون مئات) مع كل حرف بحث؛ الآن يُبنى المرئي فقط.
+          return CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.all(16),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // إحصاءات المستخدمين المصغرة (MiniStats)
+                      Row(
+                        children: [
+                          _statCard('إجمالي المستخدمين', '$statsTotal', '👥', A2Z.primaryOf(context)),
+                          const SizedBox(width: 8),
+                          _statCard('موثّقون (KYC)', '$statsVerified', '✅', A2Z.okOf(context)),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          _statCard('قيد المراجعة', '$statsSubmitted', '⏳', A2Z.warnOf(context)),
+                          const SizedBox(width: 8),
+                          _statCard('مديرو المنصة', '$statsAdmins', '🛡️', A2Z.primaryOf(context)),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
 
-              // شريط البحث
-              TextField(
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search, size: 20),
-                  hintText: 'بحث بالاسم أو رقم الهاتف…',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  filled: true,
-                  fillColor: A2Z.surfaceOf(context),
-                  isDense: true,
+                      // شريط البحث
+                      TextField(
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.search, size: 20),
+                          hintText: 'بحث بالاسم أو رقم الهاتف…',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          filled: true,
+                          fillColor: A2Z.surfaceOf(context),
+                          isDense: true,
+                        ),
+                        style: const TextStyle(fontSize: 13),
+                        onChanged: (v) {
+                          // المسح فوري — لا ينتظر فترة الهدوء
+                          if (v.trim().isEmpty) {
+                            _d.cancel();
+                            if (mounted) setState(() => _search = '');
+                            return;
+                          }
+                          _d(() {
+                            if (mounted) setState(() => _search = v);
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 10),
+
+                      // فلاتر الأدوار — v16.45 QA: شرائح أفقية → قائمة منسدلة واحدة
+                      DropdownButtonFormField<String>(
+                        key: ValueKey('kyc-role-$_roleFilter'),
+                        initialValue: _roleFilter,
+                        isExpanded: true,
+                        borderRadius: BorderRadius.circular(14),
+                        decoration: InputDecoration(
+                          labelText: 'فلتر الدور',
+                          prefixIcon: const Icon(Icons.groups_rounded, size: 18),
+                          filled: true,
+                          fillColor: A2Z.softBgOf(context),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        items: [
+                          DropdownMenuItem(
+                            value: 'ALL',
+                            child: Row(children: [
+                              const Icon(Icons.list_alt_rounded, size: 17),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text('كل الأدوار')),
+                            ]),
+                          ),
+                          DropdownMenuItem(
+                            value: 'CLIENT',
+                            child: Row(children: [
+                              const Icon(Icons.person_rounded, size: 17),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text('العملاء')),
+                            ]),
+                          ),
+                          DropdownMenuItem(
+                            value: 'ADMIN',
+                            child: Row(children: [
+                              const Icon(Icons.admin_panel_settings_rounded, size: 17),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text('المديرون')),
+                            ]),
+                          ),
+                        ],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setState(() => _roleFilter = v);
+                        },
+                      ),
+                      const SizedBox(height: 6),
+
+                      // فلاتر التوثيق — v16.45 QA: شرائح أفقية → قائمة منسدلة واحدة
+                      DropdownButtonFormField<String>(
+                        key: ValueKey('kyc-status-$_kycFilter'),
+                        initialValue: _kycFilter,
+                        isExpanded: true,
+                        borderRadius: BorderRadius.circular(14),
+                        decoration: InputDecoration(
+                          labelText: 'فلتر حالة التوثيق',
+                          prefixIcon: const Icon(Icons.fact_check_rounded, size: 18),
+                          filled: true,
+                          fillColor: A2Z.softBgOf(context),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        items: [
+                          DropdownMenuItem(
+                            value: 'ALL',
+                            child: Row(children: [
+                              const Icon(Icons.list_alt_rounded, size: 17),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text('كل الحالات')),
+                            ]),
+                          ),
+                          DropdownMenuItem(
+                            value: 'VERIFIED',
+                            child: Row(children: [
+                              const Icon(Icons.verified_rounded, size: 17),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text('موثّق')),
+                            ]),
+                          ),
+                          DropdownMenuItem(
+                            value: 'SUBMITTED',
+                            child: Row(children: [
+                              const Icon(Icons.hourglass_top_rounded, size: 17),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text('قيد المراجعة')),
+                            ]),
+                          ),
+                          DropdownMenuItem(
+                            value: 'PENDING',
+                            child: Row(children: [
+                              const Icon(Icons.schedule_rounded, size: 17),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text('بانتظار')),
+                            ]),
+                          ),
+                          DropdownMenuItem(
+                            value: 'REJECTED',
+                            child: Row(children: [
+                              const Icon(Icons.cancel_outlined, size: 17),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text('مرفوض')),
+                            ]),
+                          ),
+                        ],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setState(() => _kycFilter = v);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+
+                      ],
+                  ),
                 ),
-                style: const TextStyle(fontSize: 13),
-                onChanged: (v) => setState(() => _search = v),
               ),
-              const SizedBox(height: 10),
-
-              // فلاتر الأدوار — v16.45 QA: شرائح أفقية → قائمة منسدلة واحدة
-              DropdownButtonFormField<String>(
-                key: ValueKey('kyc-role-$_roleFilter'),
-                initialValue: _roleFilter,
-                isExpanded: true,
-                borderRadius: BorderRadius.circular(14),
-                decoration: InputDecoration(
-                  labelText: 'فلتر الدور',
-                  prefixIcon: const Icon(Icons.groups_rounded, size: 18),
-                  filled: true,
-                  fillColor: A2Z.softBgOf(context),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                items: [
-                  DropdownMenuItem(
-                    value: 'ALL',
-                    child: Row(children: [
-                      const Icon(Icons.list_alt_rounded, size: 17),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text('كل الأدوار')),
-                    ]),
-                  ),
-                  DropdownMenuItem(
-                    value: 'CLIENT',
-                    child: Row(children: [
-                      const Icon(Icons.person_rounded, size: 17),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text('العملاء')),
-                    ]),
-                  ),
-                  DropdownMenuItem(
-                    value: 'ADMIN',
-                    child: Row(children: [
-                      const Icon(Icons.admin_panel_settings_rounded, size: 17),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text('المديرون')),
-                    ]),
-                  ),
-                ],
-                onChanged: (v) {
-                  if (v == null) return;
-                  setState(() => _roleFilter = v);
-                },
-              ),
-              const SizedBox(height: 6),
-
-              // فلاتر التوثيق — v16.45 QA: شرائح أفقية → قائمة منسدلة واحدة
-              DropdownButtonFormField<String>(
-                key: ValueKey('kyc-status-$_kycFilter'),
-                initialValue: _kycFilter,
-                isExpanded: true,
-                borderRadius: BorderRadius.circular(14),
-                decoration: InputDecoration(
-                  labelText: 'فلتر حالة التوثيق',
-                  prefixIcon: const Icon(Icons.fact_check_rounded, size: 18),
-                  filled: true,
-                  fillColor: A2Z.softBgOf(context),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                items: [
-                  DropdownMenuItem(
-                    value: 'ALL',
-                    child: Row(children: [
-                      const Icon(Icons.list_alt_rounded, size: 17),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text('كل الحالات')),
-                    ]),
-                  ),
-                  DropdownMenuItem(
-                    value: 'VERIFIED',
-                    child: Row(children: [
-                      const Icon(Icons.verified_rounded, size: 17),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text('موثّق')),
-                    ]),
-                  ),
-                  DropdownMenuItem(
-                    value: 'SUBMITTED',
-                    child: Row(children: [
-                      const Icon(Icons.hourglass_top_rounded, size: 17),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text('قيد المراجعة')),
-                    ]),
-                  ),
-                  DropdownMenuItem(
-                    value: 'PENDING',
-                    child: Row(children: [
-                      const Icon(Icons.schedule_rounded, size: 17),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text('بانتظار')),
-                    ]),
-                  ),
-                  DropdownMenuItem(
-                    value: 'REJECTED',
-                    child: Row(children: [
-                      const Icon(Icons.cancel_outlined, size: 17),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text('مرفوض')),
-                    ]),
-                  ),
-                ],
-                onChanged: (v) {
-                  if (v == null) return;
-                  setState(() => _kycFilter = v);
-                },
-              ),
-              const SizedBox(height: 12),
-
               // قائمة المستخدمين
               if (filtered.isEmpty)
-                Card(
+                SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Center(
-                      child: Text('لا نتائج مطابقة — جرّب تغيير البحث أو الفلاتر', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Center(
+                          child: Text('لا نتائج مطابقة — جرّب تغيير البحث أو الفلاتر', style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context))),
+                        ),
+                      ),
                     ),
                   ),
                 )
               else
-                ...filtered.map((u) {
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                      leading: CircleAvatar(
-                        radius: 20,
-                        backgroundColor: u.role == 'ADMIN' ? A2Z.primaryOf(context).withValues(alpha: 0.14) : A2Z.infoSoftOf(context),
-                        child: Text(
-                          u.name.isNotEmpty ? u.name.substring(0, 1) : '—',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: u.role == 'ADMIN' ? A2Z.primaryOf(context) : A2Z.infoOf(context),
-                          ),
-                        ),
-                      ),
-                      title: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              u.name,
-                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          _kycStatusPill(u.kyc),
-                        ],
-                      ),
-                      subtitle: Text(
-                        '${u.phone} • ${u.country} • ${u.role == "ADMIN" ? "مدير" : "عميل"}',
-                        style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
-                      ),
-                      trailing: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: A2Z.softBgOf(context),
-                          foregroundColor: A2Z.primaryOf(context),
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          // QA: كان Size.zero + shrinkWrap (هدف لمسي ~28dp) → 44dp
-                          minimumSize: const Size(44, 44),
-                          tapTargetSize: MaterialTapTargetSize.padded,
-                        ),
-                        onPressed: () => _showUserDetailSheet(context, u.id),
-                        child: const Text('عرض', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                      ),
-                    ),
-                  );
-                }),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverList.builder(
+                    itemCount: filtered.length,
+                    itemBuilder: (BuildContext context, int i) => _userTile(filtered[i]),
+                  ),
+                ),
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// بلاطة مستخدم واحدة (تُبنى كسلاسل كسول: المرئي فقط)
+  Widget _userTile(User u) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        leading: CircleAvatar(
+          radius: 20,
+          backgroundColor: u.role == 'ADMIN' ? A2Z.primaryOf(context).withValues(alpha: 0.14) : A2Z.infoSoftOf(context),
+          child: Text(
+            u.name.isNotEmpty ? u.name.substring(0, 1) : '—',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: u.role == 'ADMIN' ? A2Z.primaryOf(context) : A2Z.infoOf(context),
+            ),
+          ),
+        ),
+        title: Row(
+          children: [
+            Flexible(
+              child: Text(
+                u.name,
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 6),
+            _kycStatusPill(u.kyc),
+          ],
+        ),
+        subtitle: Text(
+          '${u.phone} • ${u.country} • ${u.role == "ADMIN" ? "مدير" : "عميل"}',
+          style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
+        ),
+        trailing: ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: A2Z.softBgOf(context),
+            foregroundColor: A2Z.primaryOf(context),
+            elevation: 0,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            // QA: كان Size.zero + shrinkWrap (هدف لمسي ~28dp) → 44dp
+            minimumSize: const Size(44, 44),
+            tapTargetSize: MaterialTapTargetSize.padded,
+          ),
+          onPressed: () => _showUserDetailSheet(context, u.id),
+          child: const Text('عرض', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+        ),
       ),
     );
   }

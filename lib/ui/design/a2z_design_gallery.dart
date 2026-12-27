@@ -520,7 +520,7 @@ class _DesignGalleryPageState extends State<DesignGalleryPage> {
                   const SizedBox(height: A2ZSpace.sm),
                   const A2ZSkeleton(width: 220, height: 12),
                   const SizedBox(height: A2ZSpace.lg),
-                  A2ZSkeletonList(count: 3, itemHeight: 60),
+                  A2ZSkeletonList(count: 3),
                 ],
               ),
             ),

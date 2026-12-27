@@ -14,6 +14,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 import 'customer_ops.dart' show PocketPicker;
 
 class GiftBasketPage extends StatefulWidget {
@@ -204,7 +205,9 @@ class _GiftBasketPageState extends State<GiftBasketPage> with SingleTickerProvid
 
   @override
   Widget build(BuildContext context) {
-    final me = context.watch<AppState>().me;
+    // v16.46.3 (أداء): الصفحة تقرأ me فقط — select بدل watch فلا تُعاد بناءها
+    // مع كل notifyListeners (سلة/أرصدة) بل عند تغيّر المستخدم فقط
+    final me = context.select<AppState, User?>((s) => s.me);
     final sent = _items.where((g) => g.senderUserId == me?.id).toList();
     final received = _items.where((g) => g.senderUserId != me?.id).toList();
 
@@ -239,7 +242,13 @@ class _GiftBasketPageState extends State<GiftBasketPage> with SingleTickerProvid
           ),
           Expanded(
             child: _loading
-                ? const Center(child: LoadingView())
+                // v16.46.3: هيكل قائمة بدل الدوار — السلات بطاقات معروفة الشكل
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(16, 24, 16, 32),
+                      child: A2ZSkeletonList(count: 3),
+                    ),
+                  )
                 : TabBarView(
                     controller: _tabs,
                     children: [

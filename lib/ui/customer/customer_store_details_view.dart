@@ -253,11 +253,21 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
       toast(context, 'سجّل الدخول أولاً لحفظ المتجر في المفضلة', error: true);
       return;
     }
-    final added = await app.repo.toggleFavorite(userId: app.me!.id, kind: 'STORE', refId: widget.store.id);
-    if (!mounted) return;
-    setState(() => _isFavStore = added);
-    toast(context, added ? 'أُضيف المتجر إلى المفضلة — ستجده مع منتجاتك المفضلة' : 'أُزيل المتجر من المفضلة');
-    app.bump();
+    // v16.46.3 (أداء): تحديث متفائل — القلب يتغير فوراً ثم يُثبَّت من نتيجة
+    // القاعدة، أو يعود إلى حالته السابقة مع توست عند الفشل.
+    final bool wasFav = _isFavStore;
+    setState(() => _isFavStore = !wasFav);
+    try {
+      final added = await app.repo.toggleFavorite(userId: app.me!.id, kind: 'STORE', refId: widget.store.id);
+      if (!mounted) return;
+      if (added != !wasFav) setState(() => _isFavStore = added);
+      toast(context, added ? 'أُضيف المتجر إلى المفضلة — ستجده مع منتجاتك المفضلة' : 'أُزيل المتجر من المفضلة');
+      app.bump();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isFavStore = wasFav);
+      toast(context, 'تعذر حفظ المتجر في المفضلة — حاول مرة أخرى', error: true);
+    }
   }
 
   void _openStoreMap() {
@@ -576,7 +586,7 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                 icon: Container(
                   padding: const EdgeInsets.all(6),
                   decoration: const BoxDecoration(
-                    color: A2Z.deep,
+                    color: A2ZBrand.deep,
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(Icons.qr_code_scanner, color: Colors.white, size: 20),
@@ -1086,9 +1096,21 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
             ),
           ),
 
-          // شبكة المنتجات
-          if (_loading)
-            const SliverFillRemaining(child: Center(child: LoadingView()))
+          // شبكة المنتجات — v16.46.3: هيكل قائمة بدل الدوار في التحميل الأولي فقط؛
+          // عند إعادة التحميل بعد إتمام الطلب تبقى الأصناف المعروضة بدل وميض المؤشر
+          if (_loading && _products.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
+                child: Semantics(
+                  container: true,
+                  label: 'جارٍ تحميل أصناف المتجر…',
+                  excludeSemantics: true,
+                  child: const A2ZSkeletonList(count: 5),
+                ),
+              ),
+            )
           else if (filtered.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,

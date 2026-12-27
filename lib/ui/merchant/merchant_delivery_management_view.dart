@@ -29,6 +29,11 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
   final TextEditingController _minFreeCtrl = TextEditingController();
   // v16.31 (طلب العميل): مناطق توصيل المتجر — لكل منطقة رسوم/حد مجاني/وقت تقريبي
   List<DeliveryZone> _zones = [];
+
+  /// v16.46.3 (PERF-ROLES): تبديل تفعيل المنطقة تفاؤلي — المفتاح ينتقل فوراً
+  /// وتُكتب القاعدة بالخلفية؛ عند الفشل يُعاد المفتاح لوضعه ويظهر توست.
+  /// (كان المفتاح ينتظر اكتمال الكتابة وإعادة التحميل قبل أن يتحرك.)
+  final Map<int, bool> _zoneActiveOverride = <int, bool>{};
   double _deliveryRadiusKm = 15.0;
   bool _supportsMerchantDelivery = true;
   bool _supportsPlatformDelivery = true;
@@ -63,7 +68,13 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
     final sid = _selectedStoreId ?? widget.store?.id;
     if (sid == null) return;
     final zones = await app.repo.deliveryZones(sid, activeOnly: false);
-    if (mounted) setState(() => _zones = zones);
+    // القاعدة هي المرجع: بعد التحميل تسقط القيم التفاؤلية المؤقتة
+    if (mounted) {
+      setState(() {
+        _zones = zones;
+        _zoneActiveOverride.clear();
+      });
+    }
   }
 
   @override
@@ -100,10 +111,18 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                 ),
               ),
               Switch(
-                value: z.isActive,
+                value: _zoneActiveOverride[z.id] ?? z.isActive,
                 activeThumbColor: A2Z.okOf(context),
                 onChanged: (v) async {
-                  await context.read<AppState>().repo.toggleDeliveryZone(z.id, v);
+                  setState(() => _zoneActiveOverride[z.id] = v);
+                  try {
+                    await context.read<AppState>().repo.toggleDeliveryZone(z.id, v);
+                  } catch (_) {
+                    if (!mounted) return;
+                    setState(() => _zoneActiveOverride.remove(z.id));
+                    toast(context, 'تعذر تحديث حالة منطقة التوصيل', error: true);
+                    return;
+                  }
                   await _loadZones();
                 },
               ),

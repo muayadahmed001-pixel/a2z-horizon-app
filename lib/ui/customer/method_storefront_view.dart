@@ -23,6 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/debounce.dart';
 import '../../core/format.dart';
 import '../../core/sale_methods.dart';
 import '../../core/theme.dart';
@@ -30,6 +31,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/media_helpers.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 import 'customer_checkout_view.dart';
 
 // ---------- لوحة الواجهة — v16.40 (بلاغ العميل «لون برتقالي عند عرض
@@ -94,6 +96,12 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
   final TextEditingController _searchCtrl = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   String _search = '';
+  // v16.46.3 (أداء): بحث المتجر مراوَج — كل حرف كان يعيد بناء الشبكة كاملة
+  // (شبكة shrinkWrap تبني كل البطاقات) ويصفي كل المنتجات. الآن يُطبَّق البحث
+  // بعد 350ms من آخر حرف، ورقم تسلسل يمنع نصاً قديماً من أن يُطبَّق بعد المسح.
+  final Debouncer _searchDebouncer =
+      Debouncer(delay: const Duration(milliseconds: 350));
+  int _searchSeq = 0;
 
   @override
   void initState() {
@@ -103,9 +111,35 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
 
   @override
   void dispose() {
+    _searchDebouncer.dispose();
     _searchCtrl.dispose();
     _searchFocus.dispose();
     super.dispose();
+  }
+
+  /// يؤجّل تطبيق البحث حتى يهدأ الكتابة (350ms).
+  void _onSearchChanged(String v) {
+    // المسح (نص فارغ) فوري ولا ينتظر فترة الهدوء — القائمة تعود كاملة في الإطار التالي
+    if (v.trim().isEmpty) {
+      _clearSearch();
+      return;
+    }
+    final int seq = ++_searchSeq;
+    _searchDebouncer(() => _applySearch(v, seq));
+  }
+
+  /// تطبيق البحث المؤجَّل — يُتجاهل إن سبقه مسح أو نص أحدث.
+  void _applySearch(String v, int seq) {
+    if (seq != _searchSeq || !mounted) return;
+    setState(() => _search = v);
+  }
+
+  /// مسح البحث فوراً وإلغاء أي تطبيق معلّق.
+  void _clearSearch() {
+    _searchSeq++;
+    _searchDebouncer.cancel();
+    _searchCtrl.clear();
+    setState(() => _search = '');
   }
 
   Future<void> _load() async {
@@ -184,19 +218,43 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
       toast(context, 'سجّل الدخول أولاً لحفظ المنتج في المفضلة', error: true);
       return;
     }
-    final added = await app.repo.toggleFavorite(
-      userId: app.me!.id,
-      kind: 'PRODUCT',
-      refId: productId,
-    );
-    if (!mounted) return;
+    // v16.46.3 (أداء): تحديث متفائل — القلب يتغير فوراً ثم يُثبَّت من نتيجة
+    // القاعدة، أو يعود إلى حالته السابقة مع توست عند الفشل.
+    final bool wasFav = _favorites.contains(productId);
     setState(() {
-      if (added) {
-        _favorites.add(productId);
-      } else {
+      if (wasFav) {
         _favorites.remove(productId);
+      } else {
+        _favorites.add(productId);
       }
     });
+    try {
+      final added = await app.repo.toggleFavorite(
+        userId: app.me!.id,
+        kind: 'PRODUCT',
+        refId: productId,
+      );
+      if (!mounted) return;
+      if (added != !wasFav) {
+        setState(() {
+          if (added) {
+            _favorites.add(productId);
+          } else {
+            _favorites.remove(productId);
+          }
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (wasFav) {
+          _favorites.add(productId);
+        } else {
+          _favorites.remove(productId);
+        }
+      });
+      toast(context, 'تعذر حفظ المفضلة — حاول مرة أخرى', error: true);
+    }
   }
 
   Future<void> _openDetail(Product p) async {
@@ -269,8 +327,14 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
               children: [
                 _buildHeader(context, cats, cat, surface, ink, line),
                 Expanded(
+                  // v16.46.3: هيكل قائمة بدل الدوار أثناء التحميل الأولي (شكل الشبكة معروف)
                   child: _loading
-                      ? const Center(child: LoadingView())
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(A2ZSpace.xxl),
+                            child: A2ZSkeletonList(count: 4),
+                          ),
+                        )
                       : _buildProductsArea(
                           context,
                           filtered,
@@ -392,6 +456,9 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                     setState(() {
                       _searchOpen = !_searchOpen;
                       if (!_searchOpen) {
+                        // إغلاق البحث يلغي أي تطبيق معلّق فوراً
+                        _searchSeq++;
+                        _searchDebouncer.cancel();
                         _searchCtrl.clear();
                         _search = '';
                       }
@@ -500,15 +567,16 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                           vertical: 11,
                         ),
                       ),
-                      onChanged: (v) => setState(() => _search = v),
+                      onChanged: _onSearchChanged,
+                      // زر «تم» على لوحة المفاتيح يطبّق البحث فوراً
+                      onSubmitted: (_) => _searchDebouncer.flush(),
                     ),
                   ),
                   if (_search.isNotEmpty)
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () {
-                        _searchCtrl.clear();
-                        setState(() => _search = '');
+                        _clearSearch();
                         _searchFocus.requestFocus();
                       },
                       child: const Padding(

@@ -492,7 +492,7 @@ class CustomerAboutView extends StatelessWidget {
                 colors: [
                   Color(0xFF42A5F5), // Identity light-blue — no A2Z token of the same value (debt)
                   A2Z.primary, // 0xFF1976D2
-                  A2Z.deep, // 0xFF0D47A1
+                  A2ZBrand.deep, // 0xFF0D47A1
                 ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -518,7 +518,7 @@ class CustomerAboutView extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: 'A2Z',
                     fontSize: 12.5,
-                    color: A2Z.soft, // 0xFFE3F2FD
+                    color: A2ZBrand.soft, // 0xFFE3F2FD
                     fontWeight: FontWeight.w700,
                   ),
                 ),

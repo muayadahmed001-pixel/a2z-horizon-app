@@ -5,11 +5,13 @@
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/debounce.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 import '../common/sheets.dart';
 
 class AdminOrdersView extends StatefulWidget {
@@ -22,17 +24,37 @@ class AdminOrdersView extends StatefulWidget {
 class _AdminOrdersViewState extends State<AdminOrdersView> {
   String _selectedStatus = 'ALL';
   String _searchQuery = '';
+
+  /// v16.46.3 (PERF-ROLES): مراوغة ٣٥٠ مللي ثانية على البحث — كان كل حرف
+  /// يعيد تصفية كل الطلبات ويعيد بناء القائمة؛ الآن آخر حرف فقط يفلّر.
+  final Debouncer _d = Debouncer();
   final TextEditingController _searchCtrl = TextEditingController();
+
+  /// استعلام «طلبات السوق التفصيلي» (كل الطلبات) يُنشأ مرة عند التركيب ويعاد
+  /// فقط عند التحديث/السحب/بعد إسناد — كان FutureBuilder في build يعيد
+  /// الاستعلام مع كل notify (كل ٢٥ ث) ومع كل حرف بحث (setState).
+  late Future<List<AdminOrderListItem>> _ordersFuture = context.read<AppState>().repo.adminOrdersDetailed(status: 'ALL');
+
+  Future<void> _reload() async {
+    final Future<List<AdminOrderListItem>> next = context.read<AppState>().repo.adminOrdersDetailed(status: 'ALL');
+    setState(() => _ordersFuture = next);
+    try {
+      await next;
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
+    _d.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
+    // v16.46.3 (PERF-ROLES): app يُقرأ بلا مشاهدة — الشاشة تعتمد على استعلامها
+    // المحفوظ لا على كل خانات الحالة.
+    final app = context.read<AppState>();
 
     return Scaffold(
       appBar: AppBar(
@@ -43,15 +65,25 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'تحديث',
-            onPressed: () => setState(() {}),
+            onPressed: _reload,
           ),
         ],
       ),
       body: FutureBuilder<List<AdminOrderListItem>>(
-        future: app.repo.adminOrdersDetailed(status: 'ALL'),
+        future: _ordersFuture,
         builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            // هيكل تحميل يشبه بنية الشاشة (إحصاءات + بطاقات) بدل دوّار
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: const <Widget>[
+                A2ZSkeleton(height: 64, radius: 16),
+                SizedBox(height: 12),
+                A2ZSkeleton(height: 64, radius: 16),
+                SizedBox(height: 16),
+                A2ZSkeletonList(count: 4),
+              ],
+            );
           }
           final allOrders = snap.data ?? [];
 
@@ -81,204 +113,241 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                 o.storeName.toLowerCase().contains(q);
           }).toList();
 
+          // v16.46.3 (PERF-ROLES): CustomScrollView + SliverList.builder — كانت
+          // ListView(children: filtered.map(…)) تبني كل بطاقات الطلبات مع كل
+          // حرف بحث وكل تحديث؛ الآن يُبنى المرئي فقط.
           return RefreshIndicator(
-            onRefresh: () async => setState(() {}),
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                // 1) بطاقات الإحصاءات الأربع (MiniStats)
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildMiniStat(
-                        label: 'إجمالي الطلبات',
-                        value: '${allOrders.length}',
-                        icon: Icons.inventory_2_outlined,
-                        context: context,
-                        color: A2Z.primaryOf(context),
-                        bg: A2Z.infoSoftOf(context),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildMiniStat(
-                        label: 'طلبات اليوم',
-                        value: '$todayCount',
-                        icon: Icons.wb_sunny_outlined,
-                        context: context,
-                        color: A2Z.primaryOf(context),
-                        bg: A2Z.primaryOf(context).withValues(alpha: 0.12),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildMiniStat(
-                        label: 'نشطة الآن',
-                        value: '$activeCount',
-                        icon: Icons.timer_outlined,
-                        context: context,
-                        color: A2Z.warnOf(context),
-                        bg: A2Z.warnSoftOf(context),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildMiniStat(
-                        label: 'تم تسليمها',
-                        value: '$deliveredCount',
-                        icon: Icons.check_circle_outline_rounded,
-                        context: context,
-                        color: A2Z.okOf(context),
-                        bg: A2Z.okSoftOf(context),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                // 2) شريط البحث وفلاتر الحالة
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: A2Z.surfaceOf(context), // QA: أبيض ثابت كان يكسر الوضع الليلي
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: A2Z.lineOf(context)),
-                  ),
-                  child: Column(
-                    children: [
-                      TextField(
-                        controller: _searchCtrl,
-                        onChanged: (v) => setState(() => _searchQuery = v),
-                        decoration: InputDecoration(
-                          hintText: 'بحث برقم الطلب أو اسم العميل أو هاتفه أو المتجر…',
-                          hintStyle: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
-                          prefixIcon: Icon(Icons.search, size: 18, color: A2Z.ink3Of(context)),
-                          suffixIcon: _searchQuery.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.clear, size: 16),
-                                  onPressed: () {
-                                    _searchCtrl.clear();
-                                    setState(() => _searchQuery = '');
-                                  },
-                                )
-                              : null,
-                          isDense: true,
-                          filled: true,
-                          fillColor: A2Z.softBgOf(context),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      // v16.45 QA: فلاتر الحالة كشرائح أفقية تستهلك العرض → قائمة منسدلة واحدة
-                      // تحافظ على العدّادات الحية وعلى قيمة الفلتر نفسها
-                      DropdownButtonFormField<String>(
-                        key: ValueKey('orders-status-$_selectedStatus'),
-                        initialValue: _selectedStatus,
-                        isExpanded: true,
-                        borderRadius: BorderRadius.circular(14),
-                        decoration: InputDecoration(
-                          labelText: 'فلتر حالة الطلب',
-                          prefixIcon: const Icon(Icons.filter_list_rounded, size: 18),
-                          filled: true,
-                          fillColor: A2Z.softBgOf(context),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                        ),
-                        items: [
-                          DropdownMenuItem(
-                            value: 'ALL',
-                            child: Row(children: [
-                              const Icon(Icons.list_alt_rounded, size: 17),
-                              const SizedBox(width: 8),
-                              Expanded(child: Text('الكل (${allOrders.length})')),
-                            ]),
-                          ),
-                          DropdownMenuItem(
-                            value: 'PENDING',
-                            child: Row(children: [
-                              const Icon(Icons.schedule_rounded, size: 17),
-                              const SizedBox(width: 8),
-                              Expanded(child: Text('بانتظار التأكيد (${allOrders.where((o) => o.status == 'PENDING').length})')),
-                            ]),
-                          ),
-                          DropdownMenuItem(
-                            value: 'CONFIRMED',
-                            child: Row(children: [
-                              const Icon(Icons.check_circle_outline_rounded, size: 17),
-                              const SizedBox(width: 8),
-                              Expanded(child: Text('مؤكد (${allOrders.where((o) => o.status == 'CONFIRMED').length})')),
-                            ]),
-                          ),
-                          DropdownMenuItem(
-                            value: 'IN_DELIVERY',
-                            child: Row(children: [
-                              const Icon(Icons.local_shipping_outlined, size: 17),
-                              const SizedBox(width: 8),
-                              Expanded(child: Text('قيد التوصيل (${allOrders.where((o) => o.status == 'IN_DELIVERY').length})')),
-                            ]),
-                          ),
-                          DropdownMenuItem(
-                            value: 'DELIVERED',
-                            child: Row(children: [
-                              const Icon(Icons.task_alt_rounded, size: 17),
-                              const SizedBox(width: 8),
-                              Expanded(child: Text('تم التسليم (${allOrders.where((o) => o.status == 'DELIVERED').length})')),
-                            ]),
-                          ),
-                          DropdownMenuItem(
-                            value: 'CANCELLED',
-                            child: Row(children: [
-                              const Icon(Icons.cancel_outlined, size: 17),
-                              const SizedBox(width: 8),
-                              Expanded(child: Text('ملغي (${allOrders.where((o) => o.status == 'CANCELLED').length})')),
-                            ]),
-                          ),
-                        ],
-                        onChanged: (v) {
-                          if (v == null) return;
-                          setState(() => _selectedStatus = v);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // 3) قائمة الطلبات أو الحالة الفارغة
-                if (filtered.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(32),
-                    decoration: BoxDecoration(
-                      color: A2Z.surfaceOf(context),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: A2Z.lineOf(context)),
-                    ),
+            onRefresh: _reload,
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.all(16),
+                  sliver: SliverToBoxAdapter(
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Icon(Icons.inventory_2_outlined, size: 40, color: A2Z.primaryOf(context)),
-                        const SizedBox(height: 10),
-                        Text('لا توجد طلبات مطابقة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: A2Z.inkOf(context))),
-                        const SizedBox(height: 4),
-                        Text('جرّب تغيير عبارة البحث أو اختيار تبويب فلتر آخر', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
+                        // 1) بطاقات الإحصاءات الأربع (MiniStats)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildMiniStat(
+                                label: 'إجمالي الطلبات',
+                                value: '${allOrders.length}',
+                                icon: Icons.inventory_2_outlined,
+                                context: context,
+                                color: A2Z.primaryOf(context),
+                                bg: A2Z.infoSoftOf(context),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _buildMiniStat(
+                                label: 'طلبات اليوم',
+                                value: '$todayCount',
+                                icon: Icons.wb_sunny_outlined,
+                                context: context,
+                                color: A2Z.primaryOf(context),
+                                bg: A2Z.primaryOf(context).withValues(alpha: 0.12),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildMiniStat(
+                                label: 'نشطة الآن',
+                                value: '$activeCount',
+                                icon: Icons.timer_outlined,
+                                context: context,
+                                color: A2Z.warnOf(context),
+                                bg: A2Z.warnSoftOf(context),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _buildMiniStat(
+                                label: 'تم تسليمها',
+                                value: '$deliveredCount',
+                                icon: Icons.check_circle_outline_rounded,
+                                context: context,
+                                color: A2Z.okOf(context),
+                                bg: A2Z.okSoftOf(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+
+                        // 2) شريط البحث وفلاتر الحالة
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: A2Z.surfaceOf(context), // QA: أبيض ثابت كان يكسر الوضع الليلي
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: A2Z.lineOf(context)),
+                          ),
+                          child: Column(
+                            children: [
+                              TextField(
+                                controller: _searchCtrl,
+                                onChanged: (v) {
+                                  // المسح فوري — لا ينتظر فترة الهدوء
+                                  if (v.trim().isEmpty) {
+                                    _d.cancel();
+                                    if (mounted) setState(() => _searchQuery = '');
+                                    return;
+                                  }
+                                  _d(() {
+                                    if (mounted) setState(() => _searchQuery = v);
+                                  });
+                                },
+                                decoration: InputDecoration(
+                                  hintText: 'بحث برقم الطلب أو اسم العميل أو هاتفه أو المتجر…',
+                                  hintStyle: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
+                                  prefixIcon: Icon(Icons.search, size: 18, color: A2Z.ink3Of(context)),
+                                  suffixIcon: _searchQuery.isNotEmpty
+                                      ? IconButton(
+                                          icon: const Icon(Icons.clear, size: 16),
+                                          onPressed: () {
+                                            _searchCtrl.clear();
+                                            _d.cancel();
+                                    setState(() => _searchQuery = '');
+                                          },
+                                        )
+                                      : null,
+                                  isDense: true,
+                                  filled: true,
+                                  fillColor: A2Z.softBgOf(context),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              // v16.45 QA: فلاتر الحالة كشرائح أفقية تستهلك العرض → قائمة منسدلة واحدة
+                              // تحافظ على العدّادات الحية وعلى قيمة الفلتر نفسها
+                              DropdownButtonFormField<String>(
+                                key: ValueKey('orders-status-$_selectedStatus'),
+                                initialValue: _selectedStatus,
+                                isExpanded: true,
+                                borderRadius: BorderRadius.circular(14),
+                                decoration: InputDecoration(
+                                  labelText: 'فلتر حالة الطلب',
+                                  prefixIcon: const Icon(Icons.filter_list_rounded, size: 18),
+                                  filled: true,
+                                  fillColor: A2Z.softBgOf(context),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                                ),
+                                items: [
+                                  DropdownMenuItem(
+                                    value: 'ALL',
+                                    child: Row(children: [
+                                      const Icon(Icons.list_alt_rounded, size: 17),
+                                      const SizedBox(width: 8),
+                                      Expanded(child: Text('الكل (${allOrders.length})')),
+                                    ]),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'PENDING',
+                                    child: Row(children: [
+                                      const Icon(Icons.schedule_rounded, size: 17),
+                                      const SizedBox(width: 8),
+                                      Expanded(child: Text('بانتظار التأكيد (${allOrders.where((o) => o.status == 'PENDING').length})')),
+                                    ]),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'CONFIRMED',
+                                    child: Row(children: [
+                                      const Icon(Icons.check_circle_outline_rounded, size: 17),
+                                      const SizedBox(width: 8),
+                                      Expanded(child: Text('مؤكد (${allOrders.where((o) => o.status == 'CONFIRMED').length})')),
+                                    ]),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'IN_DELIVERY',
+                                    child: Row(children: [
+                                      const Icon(Icons.local_shipping_outlined, size: 17),
+                                      const SizedBox(width: 8),
+                                      Expanded(child: Text('قيد التوصيل (${allOrders.where((o) => o.status == 'IN_DELIVERY').length})')),
+                                    ]),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'DELIVERED',
+                                    child: Row(children: [
+                                      const Icon(Icons.task_alt_rounded, size: 17),
+                                      const SizedBox(width: 8),
+                                      Expanded(child: Text('تم التسليم (${allOrders.where((o) => o.status == 'DELIVERED').length})')),
+                                    ]),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'CANCELLED',
+                                    child: Row(children: [
+                                      const Icon(Icons.cancel_outlined, size: 17),
+                                      const SizedBox(width: 8),
+                                      Expanded(child: Text('ملغي (${allOrders.where((o) => o.status == 'CANCELLED').length})')),
+                                    ]),
+                                  ),
+                                ],
+                                onChanged: (v) {
+                                  if (v == null) return;
+                                  setState(() => _selectedStatus = v);
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
                       ],
                     ),
-                  )
-                else ...[
-                  ...filtered.map((order) => _buildOrderCard(context, app, order)),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    alignment: Alignment.center,
-                    child: Text(
-                      'عرض ${filtered.length} من أصل ${allOrders.length} طلب • للقراءة فقط',
-                      style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
+                  ),
+                ),
+              // 3) قائمة الطلبات أو الحالة الفارغة
+              if (filtered.isEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Container(
+                      padding: const EdgeInsets.all(32),
+                      decoration: BoxDecoration(
+                        color: A2Z.surfaceOf(context),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: A2Z.lineOf(context)),
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(Icons.inventory_2_outlined, size: 40, color: A2Z.primaryOf(context)),
+                          const SizedBox(height: 10),
+                          Text('لا توجد طلبات مطابقة', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: A2Z.inkOf(context))),
+                          const SizedBox(height: 4),
+                          Text('جرّب تغيير عبارة البحث أو اختيار تبويب فلتر آخر', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
+                        ],
+                      ),
                     ),
                   ),
-                ],
+                )
+              else ...[
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverList.builder(
+                    itemCount: filtered.length,
+                    itemBuilder: (BuildContext context, int i) => _buildOrderCard(context, app, filtered[i]),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      alignment: Alignment.center,
+                      child: Text(
+                        'عرض ${filtered.length} من أصل ${allOrders.length} طلب • للقراءة فقط',
+                        style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               ],
             ),
           );
@@ -795,7 +864,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                           toast(context, res.message, error: !res.ok);
                           if (res.ok) {
                             app.bump();
-                            setState(() {});
+                            _reload();
                           }
                         },
                       )),

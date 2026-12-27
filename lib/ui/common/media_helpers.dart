@@ -10,93 +10,93 @@ import '../../core/theme.dart';
 class MediaHelpers {
   MediaHelpers._();
 
-  // خريطة أسماء المنتجات → الصور المحلية في assets
+  // خريطة أسماء المنتجات → الصور المحلية في assets (صيغة WebP — v16.46.3)
   static const Map<String, String> _productAssetMap = {
-    'شاورما دجاج': 'assets/images/products/chicken_kabsa.png',
-    'مشاوي مشكلة': 'assets/images/products/mixed_grill.png',
-    'مشكل مشاوي': 'assets/images/products/mixed_grill.png',
-    'برياني لحم': 'assets/images/products/kabsa.png',
-    'كبسة لحم ضاني': 'assets/images/products/kabsa.png',
-    'كبسة دجاج فاخرة': 'assets/images/products/chicken_kabsa.png',
-    'مندي غنم كامل': 'assets/images/products/mandi.png',
-    'حجري دجاج': 'assets/images/products/hajari.png',
-    'فتة عدنية': 'assets/images/products/fatta.png',
-    'فحسة لحم بلدي': 'assets/images/products/fahsa.png',
-    'فحسة لحم': 'assets/images/products/fahsa.png',
-    'سلتة يمنية': 'assets/images/products/saltah.png',
-    'سمك زبيدي مشوي': 'assets/images/products/fish.png',
-    'سلطة فتوش': 'assets/images/products/salad.png',
-    'سلطة خضار': 'assets/images/products/salad.png',
-    'شوربة عدنية': 'assets/images/products/soup.png',
-    'خبز تنور': 'assets/images/products/tandoor_bread.png',
-    'معصوب بالعسل والقشطة': 'assets/images/products/masoub.png',
-    'بف يمني': 'assets/images/products/pastry_puff.png',
-    'حلوى بيتية': 'assets/images/products/dessert.png',
-    'بيتزا مارجريتا': 'assets/images/products/pizza.png',
-    'عصير مانجو طازج': 'assets/images/products/mango_juice.png',
-    'عصير مانجو حضرمي': 'assets/images/products/mango_juice.png',
-    'عصير برتقال 1ل': 'assets/images/products/mango_juice.png',
-    'شاي عدني': 'assets/images/products/yemeni_tea.png',
-    'شاي أحمر 450غ': 'assets/images/products/tea_box.png',
-    'شاي أحمد 500 غ': 'assets/images/products/tea_box.png',
-    'قهوة يمنية': 'assets/images/products/yemeni_coffee.png',
-    'زنجبيل بالحليب': 'assets/images/products/ginger_milk.png',
-    'لبن رايب': 'assets/images/products/yogurt_drink.png',
-    'أرز بسمتي 5كجم': 'assets/images/products/basmati_rice.png',
-    'أرز بسمتي 5 كغ': 'assets/images/products/basmati_rice.png',
-    'زيت دوار الشمس 1.5ل': 'assets/images/products/sunflower_oil.png',
-    'زيت دوار الشمس 1.8 لتر': 'assets/images/products/sunflower_oil.png',
-    'سكر 2كجم': 'assets/images/products/sugar.png',
-    'سكر ناعم 2 كغ': 'assets/images/products/sugar.png',
-    'حليب مجفف 900غ': 'assets/images/products/milk_powder.png',
-    'حليب مجفف 2.5 كغ': 'assets/images/products/milk_powder.png',
-    'بيض طبق 30': 'assets/images/products/eggs.png',
-    'بيض بلدي طبق 30': 'assets/images/products/eggs.png',
-    'معكرونة 400غ': 'assets/images/products/basmati_rice.png',
-    'دقيق 10كجم': 'assets/images/products/sugar.png',
-    'بهار يمني بالحبحب': 'assets/images/products/yemeni_spice.png',
+    'شاورما دجاج': 'assets/images/products/chicken_kabsa.webp',
+    'مشاوي مشكلة': 'assets/images/products/mixed_grill.webp',
+    'مشكل مشاوي': 'assets/images/products/mixed_grill.webp',
+    'برياني لحم': 'assets/images/products/kabsa.webp',
+    'كبسة لحم ضاني': 'assets/images/products/kabsa.webp',
+    'كبسة دجاج فاخرة': 'assets/images/products/chicken_kabsa.webp',
+    'مندي غنم كامل': 'assets/images/products/mandi.webp',
+    'حجري دجاج': 'assets/images/products/hajari.webp',
+    'فتة عدنية': 'assets/images/products/fatta.webp',
+    'فحسة لحم بلدي': 'assets/images/products/fahsa.webp',
+    'فحسة لحم': 'assets/images/products/fahsa.webp',
+    'سلتة يمنية': 'assets/images/products/saltah.webp',
+    'سمك زبيدي مشوي': 'assets/images/products/fish.webp',
+    'سلطة فتوش': 'assets/images/products/salad.webp',
+    'سلطة خضار': 'assets/images/products/salad.webp',
+    'شوربة عدنية': 'assets/images/products/soup.webp',
+    'خبز تنور': 'assets/images/products/tandoor_bread.webp',
+    'معصوب بالعسل والقشطة': 'assets/images/products/masoub.webp',
+    'بف يمني': 'assets/images/products/pastry_puff.webp',
+    'حلوى بيتية': 'assets/images/products/dessert.webp',
+    'بيتزا مارجريتا': 'assets/images/products/pizza.webp',
+    'عصير مانجو طازج': 'assets/images/products/mango_juice.webp',
+    'عصير مانجو حضرمي': 'assets/images/products/mango_juice.webp',
+    'عصير برتقال 1ل': 'assets/images/products/mango_juice.webp',
+    'شاي عدني': 'assets/images/products/yemeni_tea.webp',
+    'شاي أحمر 450غ': 'assets/images/products/tea_box.webp',
+    'شاي أحمد 500 غ': 'assets/images/products/tea_box.webp',
+    'قهوة يمنية': 'assets/images/products/yemeni_coffee.webp',
+    'زنجبيل بالحليب': 'assets/images/products/ginger_milk.webp',
+    'لبن رايب': 'assets/images/products/yogurt_drink.webp',
+    'أرز بسمتي 5كجم': 'assets/images/products/basmati_rice.webp',
+    'أرز بسمتي 5 كغ': 'assets/images/products/basmati_rice.webp',
+    'زيت دوار الشمس 1.5ل': 'assets/images/products/sunflower_oil.webp',
+    'زيت دوار الشمس 1.8 لتر': 'assets/images/products/sunflower_oil.webp',
+    'سكر 2كجم': 'assets/images/products/sugar.webp',
+    'سكر ناعم 2 كغ': 'assets/images/products/sugar.webp',
+    'حليب مجفف 900غ': 'assets/images/products/milk_powder.webp',
+    'حليب مجفف 2.5 كغ': 'assets/images/products/milk_powder.webp',
+    'بيض طبق 30': 'assets/images/products/eggs.webp',
+    'بيض بلدي طبق 30': 'assets/images/products/eggs.webp',
+    'معكرونة 400غ': 'assets/images/products/basmati_rice.webp',
+    'دقيق 10كجم': 'assets/images/products/sugar.webp',
+    'بهار يمني بالحبحب': 'assets/images/products/yemeni_spice.webp',
     // صيدلية
-    'باراسيتامول 500 ملغ — 20 قرصاً': 'assets/images/products/paracetamol.png',
-    'فيتامين سي فوار 20 قرصاً': 'assets/images/products/vitamin_c.png',
-    'شامبو أطفال لطيف 400 مل': 'assets/images/products/baby_shampoo.png',
-    'معجون أسنان بالنعناع 100 مل': 'assets/images/products/toothpaste.png',
-    'كريم مرطب بالصبار 200 مل': 'assets/images/products/moisturizer.png',
-    'كمامات طبية 50 حبة': 'assets/images/products/face_masks.png',
+    'باراسيتامول 500 ملغ — 20 قرصاً': 'assets/images/products/paracetamol.webp',
+    'فيتامين سي فوار 20 قرصاً': 'assets/images/products/vitamin_c.webp',
+    'شامبو أطفال لطيف 400 مل': 'assets/images/products/baby_shampoo.webp',
+    'معجون أسنان بالنعناع 100 مل': 'assets/images/products/toothpaste.webp',
+    'كريم مرطب بالصبار 200 مل': 'assets/images/products/moisturizer.webp',
+    'كمامات طبية 50 حبة': 'assets/images/products/face_masks.webp',
     // محطة وقود
-    'تعبئة بنزين 20 لتر': 'assets/images/products/fuel_pump_nozzle.png',
-    'تعبئة ديزل 20 لتر': 'assets/images/products/fuel_pump_nozzle.png',
-    'زيت محرك 4 لتر': 'assets/images/products/engine_oil.png',
-    'غسيل سيارة خارجي': 'assets/images/products/car_wash.png',
-    'فحص ضغط الإطارات': 'assets/images/products/tire_check.png',
+    'تعبئة بنزين 20 لتر': 'assets/images/products/fuel_pump_nozzle.webp',
+    'تعبئة ديزل 20 لتر': 'assets/images/products/fuel_pump_nozzle.webp',
+    'زيت محرك 4 لتر': 'assets/images/products/engine_oil.webp',
+    'غسيل سيارة خارجي': 'assets/images/products/car_wash.webp',
+    'فحص ضغط الإطارات': 'assets/images/products/tire_check.webp',
     // منتجات منزلية
-    'منظف أرضيات 2 لتر — عبير الليمون': 'assets/images/products/floor_cleaner.png',
-    'صابون أطباق 1 لتر': 'assets/images/products/dish_soap.png',
-    'صابون 3 حبات': 'assets/images/products/dish_soap.png',
-    'مسحوق غسيل 3 كغ': 'assets/images/products/laundry_powder.png',
-    'معطر جو أوتوماتيكي': 'assets/images/products/air_freshener.png',
-    'مناديل مطبخ 6 لفات': 'assets/images/products/paper_towels.png',
-    'أكياس نفايات 50 كيساً': 'assets/images/products/trash_bags.png',
+    'منظف أرضيات 2 لتر — عبير الليمون': 'assets/images/products/floor_cleaner.webp',
+    'صابون أطباق 1 لتر': 'assets/images/products/dish_soap.webp',
+    'صابون 3 حبات': 'assets/images/products/dish_soap.webp',
+    'مسحوق غسيل 3 كغ': 'assets/images/products/laundry_powder.webp',
+    'معطر جو أوتوماتيكي': 'assets/images/products/air_freshener.webp',
+    'مناديل مطبخ 6 لفات': 'assets/images/products/paper_towels.webp',
+    'أكياس نفايات 50 كيساً': 'assets/images/products/trash_bags.webp',
     // قرطاسية
-    'دفتر 100 ورقة — مسطر': 'assets/images/products/notebook.png',
-    'أقلام حبر سائل 10 قطع': 'assets/images/products/pens_pack.png',
-    'حقيبة مدرسية مقاومة للماء': 'assets/images/products/school_bag.png',
-    'ملفات بلاستيك ملونة 10 قطع': 'assets/images/products/plastic_folders.png',
+    'دفتر 100 ورقة — مسطر': 'assets/images/products/notebook.webp',
+    'أقلام حبر سائل 10 قطع': 'assets/images/products/pens_pack.webp',
+    'حقيبة مدرسية مقاومة للماء': 'assets/images/products/school_bag.webp',
+    'ملفات بلاستيك ملونة 10 قطع': 'assets/images/products/plastic_folders.webp',
   };
 
-  // خريطة صور المتاجر المحلية
+  // خريطة صور المتاجر المحلية (صيغة WebP — v16.46.3)
   static const Map<String, String> _storeAssetMap = {
-    'مطاعم': 'assets/images/stores/store_restaurant.png',
-    'مطعم': 'assets/images/stores/store_restaurant.png',
-    'سوبرماركت': 'assets/images/stores/store_supermarket.png',
-    'بقالة وماركت': 'assets/images/stores/store_supermarket.png',
-    'بقالة': 'assets/images/stores/store_supermarket.png',
-    'صيدليات': 'assets/images/stores/store_pharmacy.png',
-    'صيدلية': 'assets/images/stores/store_pharmacy.png',
-    'محطات وقود': 'assets/images/stores/store_fuel.png',
-    'وقود': 'assets/images/stores/store_fuel.png',
-    'منتجات منزلية': 'assets/images/stores/store_home.png',
-    'خدمات وتجهيزات': 'assets/images/stores/store_stationery.png',
-    'قرطاسية': 'assets/images/stores/store_stationery.png',
+    'مطاعم': 'assets/images/stores/store_restaurant.webp',
+    'مطعم': 'assets/images/stores/store_restaurant.webp',
+    'سوبرماركت': 'assets/images/stores/store_supermarket.webp',
+    'بقالة وماركت': 'assets/images/stores/store_supermarket.webp',
+    'بقالة': 'assets/images/stores/store_supermarket.webp',
+    'صيدليات': 'assets/images/stores/store_pharmacy.webp',
+    'صيدلية': 'assets/images/stores/store_pharmacy.webp',
+    'محطات وقود': 'assets/images/stores/store_fuel.webp',
+    'وقود': 'assets/images/stores/store_fuel.webp',
+    'منتجات منزلية': 'assets/images/stores/store_home.webp',
+    'خدمات وتجهيزات': 'assets/images/stores/store_stationery.webp',
+    'قرطاسية': 'assets/images/stores/store_stationery.webp',
   };
 
   /// استرجاع مسار الصورة المحلية للمتجر (أو الرابط البديل)
@@ -106,7 +106,7 @@ class MediaHelpers {
         return e.value;
       }
     }
-    return 'assets/images/stores/store_restaurant.png';
+    return 'assets/images/stores/store_restaurant.webp';
   }
 
   /// استرجاع مسار الصورة المحلية للمنتج — null عند غياب المطابقة (v16.24):
@@ -121,64 +121,64 @@ class MediaHelpers {
 
     // 2. تطابق جزئي بالاسم
     final n = name.toLowerCase();
-    if (n.contains('شاورما') || n.contains('دجاج') || n.contains('كبسة دجاج')) return 'assets/images/products/chicken_kabsa.png';
-    if (n.contains('مشاوي') || n.contains('كباب') || n.contains('لحم مشوي')) return 'assets/images/products/mixed_grill.png';
-    if (n.contains('مندي')) return 'assets/images/products/mandi.png';
-    if (n.contains('برياني') || n.contains('كبسة')) return 'assets/images/products/kabsa.png';
-    if (n.contains('فحسة')) return 'assets/images/products/fahsa.png';
-    if (n.contains('سلتة')) return 'assets/images/products/saltah.png';
-    if (n.contains('فتة')) return 'assets/images/products/fatta.png';
-    if (n.contains('سمك') || n.contains('بحري')) return 'assets/images/products/fish.png';
-    if (n.contains('مانجو') || n.contains('عصير')) return 'assets/images/products/mango_juice.png';
-    if (n.contains('شاي') && n.contains('عدني')) return 'assets/images/products/yemeni_tea.png';
-    if (n.contains('شاي')) return 'assets/images/products/tea_box.png';
-    if (n.contains('قهوة') || n.contains('بن')) return 'assets/images/products/yemeni_coffee.png';
-    if (n.contains('أرز') || n.contains('رز')) return 'assets/images/products/basmati_rice.png';
-    if (n.contains('زيت') && (n.contains('دوار') || n.contains('طعام'))) return 'assets/images/products/sunflower_oil.png';
-    if (n.contains('سكر')) return 'assets/images/products/sugar.png';
-    if (n.contains('حليب') && n.contains('مجفف')) return 'assets/images/products/milk_powder.png';
-    if (n.contains('حليب')) return 'assets/images/products/ginger_milk.png';
-    if (n.contains('بيض')) return 'assets/images/products/eggs.png';
-    if (n.contains('سلطة') || n.contains('فتوش')) return 'assets/images/products/salad.png';
-    if (n.contains('خبز') || n.contains('ملوح') || n.contains('تنور')) return 'assets/images/products/tandoor_bread.png';
-    if (n.contains('بيتزا')) return 'assets/images/products/pizza.png';
-    if (n.contains('معصوب')) return 'assets/images/products/masoub.png';
-    if (n.contains('شوربة')) return 'assets/images/products/soup.png';
-    if (n.contains('بف') || n.contains('معجنات')) return 'assets/images/products/pastry_puff.png';
-    if (n.contains('حلوى') || n.contains('كيك') || n.contains('حلا')) return 'assets/images/products/dessert.png';
+    if (n.contains('شاورما') || n.contains('دجاج') || n.contains('كبسة دجاج')) return 'assets/images/products/chicken_kabsa.webp';
+    if (n.contains('مشاوي') || n.contains('كباب') || n.contains('لحم مشوي')) return 'assets/images/products/mixed_grill.webp';
+    if (n.contains('مندي')) return 'assets/images/products/mandi.webp';
+    if (n.contains('برياني') || n.contains('كبسة')) return 'assets/images/products/kabsa.webp';
+    if (n.contains('فحسة')) return 'assets/images/products/fahsa.webp';
+    if (n.contains('سلتة')) return 'assets/images/products/saltah.webp';
+    if (n.contains('فتة')) return 'assets/images/products/fatta.webp';
+    if (n.contains('سمك') || n.contains('بحري')) return 'assets/images/products/fish.webp';
+    if (n.contains('مانجو') || n.contains('عصير')) return 'assets/images/products/mango_juice.webp';
+    if (n.contains('شاي') && n.contains('عدني')) return 'assets/images/products/yemeni_tea.webp';
+    if (n.contains('شاي')) return 'assets/images/products/tea_box.webp';
+    if (n.contains('قهوة') || n.contains('بن')) return 'assets/images/products/yemeni_coffee.webp';
+    if (n.contains('أرز') || n.contains('رز')) return 'assets/images/products/basmati_rice.webp';
+    if (n.contains('زيت') && (n.contains('دوار') || n.contains('طعام'))) return 'assets/images/products/sunflower_oil.webp';
+    if (n.contains('سكر')) return 'assets/images/products/sugar.webp';
+    if (n.contains('حليب') && n.contains('مجفف')) return 'assets/images/products/milk_powder.webp';
+    if (n.contains('حليب')) return 'assets/images/products/ginger_milk.webp';
+    if (n.contains('بيض')) return 'assets/images/products/eggs.webp';
+    if (n.contains('سلطة') || n.contains('فتوش')) return 'assets/images/products/salad.webp';
+    if (n.contains('خبز') || n.contains('ملوح') || n.contains('تنور')) return 'assets/images/products/tandoor_bread.webp';
+    if (n.contains('بيتزا')) return 'assets/images/products/pizza.webp';
+    if (n.contains('معصوب')) return 'assets/images/products/masoub.webp';
+    if (n.contains('شوربة')) return 'assets/images/products/soup.webp';
+    if (n.contains('بف') || n.contains('معجنات')) return 'assets/images/products/pastry_puff.webp';
+    if (n.contains('حلوى') || n.contains('كيك') || n.contains('حلا')) return 'assets/images/products/dessert.webp';
     // صيدلية
-    if (n.contains('باراسيتامول') || n.contains('بندول') || n.contains('مسكن')) return 'assets/images/products/paracetamol.png';
-    if (n.contains('فيتامين')) return 'assets/images/products/vitamin_c.png';
-    if (n.contains('شامبو')) return 'assets/images/products/baby_shampoo.png';
-    if (n.contains('معجون') || n.contains('أسنان')) return 'assets/images/products/toothpaste.png';
-    if (n.contains('مرطب') || n.contains('كريم')) return 'assets/images/products/moisturizer.png';
-    if (n.contains('كمامات') || n.contains('كمامة')) return 'assets/images/products/face_masks.png';
+    if (n.contains('باراسيتامول') || n.contains('بندول') || n.contains('مسكن')) return 'assets/images/products/paracetamol.webp';
+    if (n.contains('فيتامين')) return 'assets/images/products/vitamin_c.webp';
+    if (n.contains('شامبو')) return 'assets/images/products/baby_shampoo.webp';
+    if (n.contains('معجون') || n.contains('أسنان')) return 'assets/images/products/toothpaste.webp';
+    if (n.contains('مرطب') || n.contains('كريم')) return 'assets/images/products/moisturizer.webp';
+    if (n.contains('كمامات') || n.contains('كمامة')) return 'assets/images/products/face_masks.webp';
     // وقود
-    if (n.contains('بنزين') || n.contains('ديزل') || n.contains('وقود')) return 'assets/images/products/fuel_pump_nozzle.png';
-    if (n.contains('زيت محرك')) return 'assets/images/products/engine_oil.png';
-    if (n.contains('غسيل سيارة')) return 'assets/images/products/car_wash.png';
-    if (n.contains('إطارات') || n.contains('عجلات')) return 'assets/images/products/tire_check.png';
+    if (n.contains('بنزين') || n.contains('ديزل') || n.contains('وقود')) return 'assets/images/products/fuel_pump_nozzle.webp';
+    if (n.contains('زيت محرك')) return 'assets/images/products/engine_oil.webp';
+    if (n.contains('غسيل سيارة')) return 'assets/images/products/car_wash.webp';
+    if (n.contains('إطارات') || n.contains('عجلات')) return 'assets/images/products/tire_check.webp';
     // منزل
-    if (n.contains('منظف أرضيات')) return 'assets/images/products/floor_cleaner.png';
-    if (n.contains('صابون')) return 'assets/images/products/dish_soap.png';
-    if (n.contains('مسحوق غسيل')) return 'assets/images/products/laundry_powder.png';
-    if (n.contains('معطر جو')) return 'assets/images/products/air_freshener.png';
-    if (n.contains('مناديل')) return 'assets/images/products/paper_towels.png';
-    if (n.contains('أكياس نفايات')) return 'assets/images/products/trash_bags.png';
+    if (n.contains('منظف أرضيات')) return 'assets/images/products/floor_cleaner.webp';
+    if (n.contains('صابون')) return 'assets/images/products/dish_soap.webp';
+    if (n.contains('مسحوق غسيل')) return 'assets/images/products/laundry_powder.webp';
+    if (n.contains('معطر جو')) return 'assets/images/products/air_freshener.webp';
+    if (n.contains('مناديل')) return 'assets/images/products/paper_towels.webp';
+    if (n.contains('أكياس نفايات')) return 'assets/images/products/trash_bags.webp';
     // قرطاسية
-    if (n.contains('دفتر') || n.contains('كشكول')) return 'assets/images/products/notebook.png';
-    if (n.contains('أقلام') || n.contains('قلم')) return 'assets/images/products/pens_pack.png';
-    if (n.contains('حقيبة') || n.contains('شنطة')) return 'assets/images/products/school_bag.png';
-    if (n.contains('ملفات') || n.contains('ملف')) return 'assets/images/products/plastic_folders.png';
+    if (n.contains('دفتر') || n.contains('كشكول')) return 'assets/images/products/notebook.webp';
+    if (n.contains('أقلام') || n.contains('قلم')) return 'assets/images/products/pens_pack.webp';
+    if (n.contains('حقيبة') || n.contains('شنطة')) return 'assets/images/products/school_bag.webp';
+    if (n.contains('ملفات') || n.contains('ملف')) return 'assets/images/products/plastic_folders.webp';
 
     // 3. تطابق بالفئة (بدون قاعدة المطاعم/الوجبات السابقة — كانت تفرض صورة
     // دجاج على كل منتج غير مطابق في مطعم)
     final c = category.toLowerCase();
-    if (c.contains('مشروبات')) return 'assets/images/products/mango_juice.png';
-    if (c.contains('صيدليات') || c.contains('أدوية')) return 'assets/images/products/paracetamol.png';
-    if (c.contains('وقود')) return 'assets/images/products/fuel_pump_nozzle.png';
-    if (c.contains('منزلية')) return 'assets/images/products/dish_soap.png';
-    if (c.contains('قرطاسية') || c.contains('خدمات')) return 'assets/images/products/notebook.png';
+    if (c.contains('مشروبات')) return 'assets/images/products/mango_juice.webp';
+    if (c.contains('صيدليات') || c.contains('أدوية')) return 'assets/images/products/paracetamol.webp';
+    if (c.contains('وقود')) return 'assets/images/products/fuel_pump_nozzle.webp';
+    if (c.contains('منزلية')) return 'assets/images/products/dish_soap.webp';
+    if (c.contains('قرطاسية') || c.contains('خدمات')) return 'assets/images/products/notebook.webp';
 
     // لا مطابقة — null: تُعرض أيقونة القسم المحايدة بدل صورة دجاج خاطئة
     return null;
@@ -218,6 +218,19 @@ class MediaHelpers {
   }
 
   static IconData getCategoryFaIcon(String category) => getCategoryIcon(category);
+
+  /// v16.46.3 (الأداء): ارتفاع فك ترميز صورة الأصل بمقاس العرض الفعلي.
+  ///
+  /// صور المنتجات (1152×864) والمتاجر (1344×768) كلها أفقية وتُعرض داخل مربع
+  /// بـ `BoxFit.cover`، فالارتفاع هو البُعد المقيِّد: يُفك ترميز الأصل بارتفاع
+  /// «مقاس العرض × كثافة جهاز» بدل 864/768 بكسل كاملة — الذاكرة المتفجّرة
+  /// للصورة الواحدة تنخفض من ~4 MB إلى عشرات الكيلوبايت، والأصل لا يُكبَّر
+  /// أبدًا (فلاتر يقيّد القيمة بأبعاد الأصل). يعاد البناء عند تغيّر الكثافة.
+  static int? decodeHeightOf(BuildContext context, double logicalHeight) {
+    if (!logicalHeight.isFinite) return null; // مقاس غير محدود (شبكة بلا قيد) = فك الترميز بمقاس الأصل
+    final int px = (logicalHeight * MediaQuery.devicePixelRatioOf(context)).round();
+    return px > 0 ? px : null; // ResizeImage يشترط قيمة موجبة
+  }
 }
 
 /// بطاقة صورة المتجر أو المطعم الذكية (SmartImg)
@@ -263,6 +276,7 @@ class StoreMediaAvatar extends StatelessWidget {
         width: size,
         height: size,
         fit: BoxFit.cover,
+        cacheHeight: MediaHelpers.decodeHeightOf(context, size),
         errorBuilder: (_, __, ___) => _buildFallback(icon),
       ),
     );
@@ -309,6 +323,11 @@ class ProductMediaImage extends StatelessWidget {
     final assetPath = MediaHelpers.getProductAssetPath(name, category);
     final icon = MediaHelpers.getCategoryFaIcon(category);
     final data = dataImage?.trim() ?? '';
+    // v16.46.3: فك ترميز صورة الأصل (البديلة أدناه) بمقاس العرض — لا يُطبَّق مع
+    // none/scaleDown لأن الأصل هناك يُعرض بمقاسه الطبيعي فأي تصغير يغيّر المقاس.
+    final int? decodeHeight = fit == BoxFit.none || fit == BoxFit.scaleDown
+        ? null
+        : MediaHelpers.decodeHeightOf(context, size);
 
     // أولوية العرض: الصورة الملتقطة (Base64) ← رابط الشبكة ← صورة الأصل المحلية
     // ← أيقونة القسم (v16.24: بديل محايد بدل صورة دجاج لأي منتج غير مطابق)
@@ -323,12 +342,12 @@ class ProductMediaImage extends StatelessWidget {
           fit: fit,
           gaplessPlayback: true,
           errorBuilder: (_, __, ___) => assetPath != null
-              ? Image.asset(assetPath, width: size, height: size, fit: fit, errorBuilder: (_, __, ___) => _buildFallback(icon))
+              ? Image.asset(assetPath, width: size, height: size, fit: fit, cacheHeight: decodeHeight, errorBuilder: (_, __, ___) => _buildFallback(icon))
               : _buildFallback(icon),
         );
       } catch (_) {
         inner = assetPath != null
-            ? Image.asset(assetPath, width: size, height: size, fit: fit, errorBuilder: (_, __, ___) => _buildFallback(icon))
+            ? Image.asset(assetPath, width: size, height: size, fit: fit, cacheHeight: decodeHeight, errorBuilder: (_, __, ___) => _buildFallback(icon))
             : _buildFallback(icon);
       }
     } else if (data.startsWith('http')) {
@@ -338,7 +357,7 @@ class ProductMediaImage extends StatelessWidget {
         height: size,
         fit: fit,
         errorBuilder: (_, __, ___) => assetPath != null
-            ? Image.asset(assetPath, width: size, height: size, fit: fit, errorBuilder: (_, __, ___) => _buildFallback(icon))
+            ? Image.asset(assetPath, width: size, height: size, fit: fit, cacheHeight: decodeHeight, errorBuilder: (_, __, ___) => _buildFallback(icon))
             : _buildFallback(icon),
       );
     } else if (assetPath != null) {
@@ -347,6 +366,7 @@ class ProductMediaImage extends StatelessWidget {
         width: size,
         height: size,
         fit: fit,
+        cacheHeight: decodeHeight,
         errorBuilder: (_, __, ___) => _buildFallback(icon),
       );
     } else {

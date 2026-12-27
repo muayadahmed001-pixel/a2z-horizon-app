@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'dart:async';
 import 'dart:convert';
 import '../../core/constants.dart';
+import '../../core/debounce.dart';
 import '../../core/format.dart';
 import '../../core/sale_methods.dart';
 import '../../data/models.dart';
@@ -140,6 +141,33 @@ String _storeCountryOf(Store s) {
 int customerMarketProductColumnsForWidth(double width) =>
     A2ZResponsive.gridColumns(width, compact: 2, medium: 3, expanded: 4);
 
+/// هيكل تحميل شبكة منتجات السوق (v16.46.3): صفّان من بطاقات فارغة بنسبة
+/// البطاقة الحقيقية تقريباً، بصناديق A2ZSkeleton (تحترم تقليل الحركة).
+/// يظهر أثناء التحميل الأولي فقط ولا يظهر على عنصر ثابت.
+class _MarketGridSkeleton extends StatelessWidget {
+  const _MarketGridSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (int row = 0; row < 2; row++) ...<Widget>[
+          const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(child: A2ZSkeleton(height: 150, radius: 16)),
+              SizedBox(width: 10),
+              Expanded(child: A2ZSkeleton(height: 150, radius: 16)),
+            ],
+          ),
+          if (row == 0) const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+}
+
 class MarketScreen extends StatefulWidget {
   // v16.9.11: حُذف onGoToPage مع مؤشر النقاط — التنقل بين الواجهات الثلاث
   // بالسحب يمين/يسار مباشرة (REQ العميل) وشريط كل واجهة خاص به موحد التصميم
@@ -157,7 +185,14 @@ class _MarketScreenState extends State<MarketScreen> {
   String _view = 'browse';
 
   // Filters & State
+  // v16.46.3 (أداء): بحث السوق مراوَج — كتابة كل حرف كانت تعيد استعلام القاعدة
+  // (متاجر + منتجات + عروض) وتصفية كل المنتجات بـ normalizeArabic في كل مرة.
+  // الآن يُطبَّق البحث بعد 350ms من آخر حرف، وكل تطبيق معلّق يُلغى عند المسح
+  // (رقم تسلسل يمنع نتيجة قديمة من أن تحل محل الأحدث).
   String _searchQ = '';
+  final Debouncer _searchDebouncer =
+      Debouncer(delay: const Duration(milliseconds: 350));
+  int _searchSeq = 0;
   final TextEditingController _searchCtrl = TextEditingController();
   String _storeCat = 'الكل';
   String _productCat = 'الكل';
@@ -190,9 +225,6 @@ class _MarketScreenState extends State<MarketScreen> {
   // v16.21: مفتاح بانر الإعلانات الحي — يجدد إعلاناته عند السحب للتحديث
   final GlobalKey<_AdBannerCarouselState> _adBannerKey =
       GlobalKey<_AdBannerCarouselState>();
-
-  // v16.5: موقع زر المحادثة المباشرة العائم (dx من اليمين، dy من الأسفل) — قابل للسحب بأي اتجاه
-  Offset _chatPos = const Offset(14, 175);
 
   // 6 Major Categories matching Next.js STORE_CATS
   static const List<Map<String, dynamic>> _categories = [
@@ -277,8 +309,34 @@ class _MarketScreenState extends State<MarketScreen> {
 
   @override
   void dispose() {
+    _searchDebouncer.dispose();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  /// يُستدعى مع كل حرف: يؤجّل التطبيق حتى يهدأ الكتابة (350ms).
+  void _onSearchChanged(String v) {
+    // المسح (نص فارغ) فوري ولا ينتظر فترة الهدوء — القائمة تعود كاملة في الإطار التالي
+    if (v.trim().isEmpty) {
+      _clearSearch();
+      return;
+    }
+    final int seq = ++_searchSeq;
+    _searchDebouncer(() => _applySearch(v, seq));
+  }
+
+  /// تطبيق البحث المؤجَّل — يُتجاهل إن سبقه مسح أو نص أحدث.
+  void _applySearch(String v, int seq) {
+    if (seq != _searchSeq || !mounted) return;
+    setState(() => _searchQ = v.trim());
+  }
+
+  /// مسح البحث فوراً وإلغاء أي تطبيق معلّق.
+  void _clearSearch() {
+    _searchSeq++;
+    _searchDebouncer.cancel();
+    _searchCtrl.clear();
+    setState(() => _searchQ = '');
   }
 
   Future<void> _loadFavorites() async {
@@ -302,6 +360,16 @@ class _MarketScreenState extends State<MarketScreen> {
       A2ZToast.error(context, 'سجّل الدخول أولاً لحفظ المنتجات في المفضلة');
       return;
     }
+    // v16.46.3 (أداء): تحديث متفائل — القلب يتغير فوراً ثم يُثبَّت من نتيجة
+    // القاعدة، أو يعود إلى حالته السابقة مع توست عند الفشل.
+    final bool wasFav = _favorites.contains(productId);
+    setState(() {
+      if (wasFav) {
+        _favorites.remove(productId);
+      } else {
+        _favorites.add(productId);
+      }
+    });
     try {
       // v16.18: التخزين في قاعدة البيانات لكل مستخدم — يعمل عبر الجهاز نفسه دائماً
       // إصلاح تدقيق: نكتب القاعدة أولاً ثم نُحدّث القلب والرسالة من النتيجة الفعلية
@@ -311,13 +379,16 @@ class _MarketScreenState extends State<MarketScreen> {
         refId: productId,
       );
       if (!mounted) return;
-      setState(() {
-        if (added) {
-          _favorites.add(productId);
-        } else {
-          _favorites.remove(productId);
-        }
-      });
+      if (added != !wasFav) {
+        // الحقيقة من القاعدة تختلف عن التوقع (نقرتان متتاليتان) → نعاير القلب
+        setState(() {
+          if (added) {
+            _favorites.add(productId);
+          } else {
+            _favorites.remove(productId);
+          }
+        });
+      }
       if (added) {
         A2ZToast.success(context, 'أُضيف إلى مفضلتك');
       } else {
@@ -325,6 +396,14 @@ class _MarketScreenState extends State<MarketScreen> {
       }
     } catch (_) {
       if (!mounted) return;
+      // إرجاع القلب إلى حالته قبل النقر ثم مزامنة المفضلة من القاعدة
+      setState(() {
+        if (wasFav) {
+          _favorites.add(productId);
+        } else {
+          _favorites.remove(productId);
+        }
+      });
       A2ZToast.error(context, 'تعذر حفظ المفضلة — حاول مرة أخرى');
       await _loadFavorites();
     }
@@ -502,17 +581,10 @@ class _MarketScreenState extends State<MarketScreen> {
                 child: _buildFloatingCart(app),
               ),
 
-            // v16.5 (REQ العميل): المحادثة المباشرة عائمة مثل السلة —
+            // v16.5 (REQ العميل): المحادثة المباشرة العائمة مثل السلة —
             // قابلة للسحب في أي اتجاه
-            Positioned(
-              right: _chatPos.dx
-                  .clamp(4.0, MediaQuery.sizeOf(context).width - 64.0)
-                  .toDouble(),
-              bottom: _chatPos.dy
-                  .clamp(4.0, MediaQuery.sizeOf(context).height - 220.0)
-                  .toDouble(),
-              child: _buildDraggableChat(app),
-            ),
+            // v16.46.3 (أداء): السحب يعيد بناء الزر فقط (حالته داخله) لا السوق كاملاً
+            const _DraggableChatBubble(),
           ],
         ),
       ),
@@ -749,11 +821,10 @@ class _MarketScreenState extends State<MarketScreen> {
               ] else ...[
                 if (snap.connectionState == ConnectionState.waiting &&
                     allProducts.isEmpty)
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(32),
-                      child: CircularProgressIndicator(),
-                    ),
+                  // v16.46.3: هيكل شبكة بدل الدوار — يرسم شكل بطاقات المنتجات
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: A2ZSpace.xs),
+                    child: _MarketGridSkeleton(),
                   )
                 else if (filteredProducts.isEmpty)
                   Container(
@@ -1389,64 +1460,6 @@ class _MarketScreenState extends State<MarketScreen> {
   }
 
   // زر المحادثة العائم — يفتح مركز المحادثات الموحد (دعم المنصة + محادثات المتاجر)
-  Widget _buildDraggableChat(AppState app) {
-    return GestureDetector(
-      onPanUpdate: (details) {
-        setState(() {
-          final w = MediaQuery.sizeOf(context).width;
-          final h = MediaQuery.sizeOf(context).height;
-          final nx = (_chatPos.dx - details.delta.dx)
-              .clamp(4.0, w - 64.0)
-              .toDouble();
-          final ny = (_chatPos.dy - details.delta.dy)
-              .clamp(110.0, h - 220.0)
-              .toDouble();
-          _chatPos = Offset(nx, ny);
-        });
-      },
-      child: Material(
-        color: Colors.transparent,
-        child: Semantics(
-          button: true,
-          label: 'المحادثات',
-          child: InkWell(
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const CustomerChatInboxView()),
-            ),
-            customBorder: const CircleBorder(),
-            child: Container(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF1565C0), Color(0xFF0A1F44)],
-                ),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.35),
-                  width: 1.5,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.35),
-                    blurRadius: 14,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.chat_rounded,
-                color: Colors.white,
-                size: 24,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _vDivider() => Container(
     width: 1,
     height: 18,
@@ -1485,7 +1498,9 @@ class _MarketScreenState extends State<MarketScreen> {
           Expanded(
             child: TextField(
               controller: _searchCtrl,
-              onChanged: (v) => setState(() => _searchQ = v.trim()),
+              onChanged: _onSearchChanged,
+              // زر «تم» على لوحة المفاتيح يطبّق البحث فوراً بدل انتظار الهدوء
+              onSubmitted: (_) => _searchDebouncer.flush(),
               decoration: InputDecoration(
                 hintText: 'ابحث في السوق',
                 hintStyle: TextStyle(
@@ -1511,10 +1526,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 size: 18,
                 color: A2Z.ink3Of(context),
               ),
-              onPressed: () {
-                _searchCtrl.clear();
-                setState(() => _searchQ = '');
-              },
+              onPressed: _clearSearch,
             ),
           Container(width: 1, height: 24, color: A2Z.lineOf(context)),
           // v16.5 (REQ العميل): زرا العرض الشبكي/عرض الخريطة في نهاية شريط
@@ -2413,30 +2425,43 @@ class _MarketScreenState extends State<MarketScreen> {
             onRetry: () => context.read<AppState>().bump(),
           );
         }
-        return ListView(
+        // v16.46.3 (أداء): ListView.builder — بطاقات الطلبات تُبنى كسولاً حسب
+        // الشاشة بدل خريطة كاملة، وهيكل تحميل بدل الدوار (شكل القائمة معروف)
+        final bool loading =
+            snap.connectionState == ConnectionState.waiting && !snap.hasData;
+        final int tailCount = loading
+            ? 1
+            : (orders.isEmpty ? 1 : orders.length);
+        return ListView.builder(
           padding: const EdgeInsets.all(16),
-          children: [
-            _buildSubPageHeader(
-              'طلباتي',
-              'تابع حالة طلباتك ولحظة بلحظة مع كود التسليم',
-              Icons.inventory_2_rounded,
-            ),
-            const SizedBox(height: 16),
-            if (snap.connectionState == ConnectionState.waiting &&
-                !snap.hasData)
-              const Padding(
+          itemCount: 2 + tailCount,
+          itemBuilder: (context, i) {
+            switch (i) {
+              case 0:
+                return _buildSubPageHeader(
+                  'طلباتي',
+                  'تابع حالة طلباتك ولحظة بلحظة مع كود التسليم',
+                  Icons.inventory_2_rounded,
+                );
+              case 1:
+                return const SizedBox(height: 16);
+            }
+            final int j = i - 2;
+            if (loading) {
+              return const Padding(
                 padding: EdgeInsets.all(A2ZSpace.xl),
-                child: A2ZLoadingView(label: 'جارٍ تحميل الطلبات…'),
-              )
-            else if (orders.isEmpty)
-              const A2ZEmptyState(
+                child: A2ZSkeletonList(count: 4),
+              );
+            }
+            if (orders.isEmpty) {
+              return const A2ZEmptyState(
                 icon: Icons.shopping_bag_outlined,
                 title: 'لا توجد طلبات بعد',
                 message: 'تصفح المتاجر وأضف ما يعجبك إلى السلة',
-              )
-            else
-              ...orders.map((o) => _buildOrderCard(o, app, me)),
-          ],
+              );
+            }
+            return _buildOrderCard(orders[j], app, me);
+          },
         );
       },
     );
@@ -2632,31 +2657,43 @@ class _MarketScreenState extends State<MarketScreen> {
             onRetry: () => context.read<AppState>().bump(),
           );
         }
-        return ListView(
+        // v16.46.3 (أداء): ListView.builder + هيكل تحميل (نفس نمط طلباتي)
+        final bool loading =
+            snap.connectionState == ConnectionState.waiting && !snap.hasData;
+        final int tailCount = loading
+            ? 1
+            : (inquiries.isEmpty ? 1 : inquiries.length);
+        return ListView.builder(
           padding: const EdgeInsets.all(16),
-          children: [
-            _buildSubPageHeader(
-              'استفساراتي',
-              'أسئلتك وأجوبة المتاجر والكاشير المباشرة',
-              Icons.chat_rounded,
-            ),
-            const SizedBox(height: 16),
-            if (snap.connectionState == ConnectionState.waiting &&
-                !snap.hasData)
-              const Padding(
+          itemCount: 2 + tailCount,
+          itemBuilder: (context, i) {
+            switch (i) {
+              case 0:
+                return _buildSubPageHeader(
+                  'استفساراتي',
+                  'أسئلتك وأجوبة المتاجر والكاشير المباشرة',
+                  Icons.chat_rounded,
+                );
+              case 1:
+                return const SizedBox(height: 16);
+            }
+            final int j = i - 2;
+            if (loading) {
+              return const Padding(
                 padding: EdgeInsets.all(A2ZSpace.xl),
-                child: A2ZLoadingView(label: 'جارٍ تحميل الاستفسارات…'),
-              )
-            else if (inquiries.isEmpty)
-              const A2ZEmptyState(
+                child: A2ZSkeletonList(count: 3),
+              );
+            }
+            if (inquiries.isEmpty) {
+              return const A2ZEmptyState(
                 icon: Icons.chat_bubble_outline_rounded,
                 title: 'لا توجد استفسارات بعد',
                 message:
                     'افتح أي متجر واضغط «استفسار» للتواصل المباشر مع الكاشير',
-              )
-            else
-              ...inquiries.map((iq) => _buildInquiryCard(iq)),
-          ],
+              );
+            }
+            return _buildInquiryCard(inquiries[j]);
+          },
         );
       },
     );
@@ -4098,9 +4135,10 @@ class _MarketScreenState extends State<MarketScreen> {
               ),
               if (snap.connectionState == ConnectionState.waiting &&
                   !snap.hasData)
+                // v16.46.3: هيكل قائمة بدل الدوار — شكل سجل الطلبات معروف
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: A2ZSpace.lg),
-                  child: A2ZLoadingView(label: 'جارٍ تحميل سجل التسوق…'),
+                  child: A2ZSkeletonList(count: 2),
                 )
               else if (orders.isEmpty)
                 A2ZCard(
@@ -4317,6 +4355,85 @@ class _MapGridPainter extends CustomPainter {
 /// بانر الإعلانات الحي — يحمّل الإعلانات النشطة مرة عند البناء (initState)
 /// ويتجدد عند السحب للتحديث في واجهة السوق (refresh عبر المفتاح) —
 /// ويدوّر تلقائياً كل 6 ثوانٍ عند توفر أكثر من إعلان.
+/// زر المحادثة العائم القابل للسحب (v16.5) — v16.46.3 (أداء): الموضع وحالة السحب
+/// داخل هذا الودجت نفسه؛ كان كل تحريك للمؤشر يعمل setState على شاشة السوق
+/// كاملة فيُعاد استعلام القاعدة (متاجر/منتجات/عروض) وتخطيط الشبكة في كل إطار.
+/// القيود نفسها: 4..(العرض-64) أفقياً و110..(الارتفاع-220) عمودياً عند السحب.
+class _DraggableChatBubble extends StatefulWidget {
+  const _DraggableChatBubble();
+
+  @override
+  State<_DraggableChatBubble> createState() => _DraggableChatBubbleState();
+}
+
+class _DraggableChatBubbleState extends State<_DraggableChatBubble> {
+  // dx من اليمين، dy من الأسفل — نفس القيم الأولية السابقة
+  Offset _pos = const Offset(14, 175);
+
+  @override
+  Widget build(BuildContext context) {
+    final double w = MediaQuery.sizeOf(context).width;
+    final double h = MediaQuery.sizeOf(context).height;
+    return Positioned(
+      right: _pos.dx.clamp(4.0, w - 64.0).toDouble(),
+      bottom: _pos.dy.clamp(4.0, h - 220.0).toDouble(),
+      child: GestureDetector(
+        onPanUpdate: (details) {
+          setState(() {
+            final nx = (_pos.dx - details.delta.dx)
+                .clamp(4.0, w - 64.0)
+                .toDouble();
+            final ny = (_pos.dy - details.delta.dy)
+                .clamp(110.0, h - 220.0)
+                .toDouble();
+            _pos = Offset(nx, ny);
+          });
+        },
+        child: Material(
+          color: Colors.transparent,
+          child: Semantics(
+            button: true,
+            label: 'المحادثات',
+            child: InkWell(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CustomerChatInboxView()),
+              ),
+              customBorder: const CircleBorder(),
+              child: Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF1565C0), Color(0xFF0A1F44)],
+                  ),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.35),
+                    width: 1.5,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.35),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.chat_rounded,
+                  color: Colors.white,
+                  size: 24,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AdBannerCarousel extends StatefulWidget {
   final List<Store> stores;
   final void Function(Store store) onOpenStore;
@@ -4463,7 +4580,10 @@ class _AdBannerSlide extends StatelessWidget {
     required this.onOpenStore,
   });
 
-  Widget _visual({double size = 54}) {
+  /// صورة الإعلان بمقاس العرض — v16.46.3: ملف الأصل يُفكّ مرمَّزاً بمقاس العرض
+  /// الفعلي (cacheWidth = الحجم المنطقي × كثافة الجهاز) فلا تُحمَّل صورة PNG
+  /// كبيرة بذاكرتها الكاملة لتُعرض في مربع 54dp.
+  Widget _visual(BuildContext context, {double size = 54}) {
     final mediaPath = (ad['mediaPath'] ?? '').toString().trim();
     final isVideo = (ad['mediaKind'] ?? 'image').toString() == 'video';
     Widget? img;
@@ -4475,6 +4595,8 @@ class _AdBannerSlide extends StatelessWidget {
             base64Decode(b64),
             width: size,
             height: size,
+            // نفس المبدأ: فكّ الصورة بمقاس العرض لا بمقاسها الأصلي
+            cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
             fit: BoxFit.cover,
             gaplessPlayback: true,
             errorBuilder: (_, __, ___) => const SizedBox.shrink(),
@@ -4487,6 +4609,7 @@ class _AdBannerSlide extends StatelessWidget {
           mediaPath,
           width: size,
           height: size,
+          cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => const SizedBox.shrink(),
         );
@@ -4495,6 +4618,7 @@ class _AdBannerSlide extends StatelessWidget {
           mediaPath,
           width: size,
           height: size,
+          cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => const SizedBox.shrink(),
         );
@@ -4589,7 +4713,7 @@ class _AdBannerSlide extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  _visual(size: 64),
+                  _visual(ctx, size: 64),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -4716,7 +4840,7 @@ class _AdBannerSlide extends StatelessWidget {
         ),
         child: Row(
           children: [
-            _visual(),
+            _visual(context),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 
 bool customerDevicesShouldShowEmpty({
   required bool loading,
@@ -204,7 +205,11 @@ class _CustomerDevicesPageState extends State<CustomerDevicesPage> {
             ),
             Expanded(
               child: _loading
-                  ? const LoadingView()
+                  // v16.46.3: هيكل قائمة بدل الدوار (حتى ٣ أجهزة)
+                  ? const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 8, 16, 96),
+                      child: A2ZSkeletonList(count: 2),
+                    )
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView(

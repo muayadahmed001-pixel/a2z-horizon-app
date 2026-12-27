@@ -339,35 +339,42 @@ class A2ZCommonSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
+    // v16.46.3 (PERF-ROLES): المجموعة تشاهد ثلاث خانات فقط (الوضع الليلي، عدد
+    // غير المقروء، قائمة البوابات) بدل كل حالة التطبيق — كانت تُعاد بناؤها مع
+    // كل notify (استطلاع كل ٢٥ ث، كل مزامنة وحركة) في كل صفحات الإعدادات.
+    final ({bool night, int unread, List<String> portals}) s =
+        context.select<AppState, ({bool night, int unread, List<String> portals})>(
+      (AppState a) => (night: a.isNight, unread: a.unread, portals: a.availablePortals),
+    );
+    final AppState app = context.read<AppState>();
     return A2ZSettingsGroup(
       icon: Icons.tune_rounded,
       title: 'الإعدادات العامة',
       subtitle: portalLabel.isEmpty ? null : 'بوابة $portalLabel',
       tiles: [
         A2ZSettingsTile(
-          icon: app.isNight ? Icons.wb_sunny_rounded : Icons.nightlight_round,
+          icon: s.night ? Icons.wb_sunny_rounded : Icons.nightlight_round,
           title: 'الوضع الليلي',
           subtitle: 'تبديل مظهر التطبيق بين الفاتح والليلي',
-          toggleValue: app.isNight,
+          toggleValue: s.night,
           onToggle: (_) => app.toggleTheme(),
         ),
         A2ZSettingsTile(
           icon: Icons.notifications_rounded,
           title: 'الإشعارات',
           subtitle: 'كل حركة مالية أو طلب تصل هنا',
-          badge: app.unread > 0 ? '${app.unread} جديد' : null,
+          badge: s.unread > 0 ? '${s.unread} جديد' : null,
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const NotificationsScreen()),
           ),
         ),
-        if (app.availablePortals.length > 1)
+        if (s.portals.length > 1)
           A2ZSettingsTile(
             icon: Icons.swap_horiz_rounded,
             title: 'تبديل البوابة',
             subtitle:
-                'الانتقال بين ${app.availablePortals.map(_portalName).where((n) => n.isNotEmpty).join(' • ')}',
+                'الانتقال بين ${s.portals.map(_portalName).where((n) => n.isNotEmpty).join(' • ')}',
             onTap: () => const PortalSwitchPill().openPortalSheet(context),
           ),
         if (showAccount)

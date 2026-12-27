@@ -13,6 +13,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 import '../common/premium.dart';
 import '../notifications_screen.dart';
 import 'customer_activities.dart';
@@ -306,6 +307,48 @@ class _KeepAlivePageState extends State<_KeepAlivePage>
 // ============================================================
 // تبويب الرئيسية للعميل (HomeTab — مطابقة Next.js 1:1)
 // ============================================================
+/// هيكل لوحة الرئيسية (v16.46.3): بطاقة الرصيد الكبيرة ثم شبكة الخدمات (مربعان
+/// في الصف، كأصغر عرض) ثم صفّا قائمة — صناديق A2ZSkeleton تحترم تقليل الحركة،
+/// وتظهر أثناء التحميل الأولي فقط لا على عنصر ثابت.
+class _HomeDashboardSkeleton extends StatelessWidget {
+  const _HomeDashboardSkeleton({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      label: label,
+      excludeSemantics: true,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        children: const [
+          A2ZSkeleton(height: 190, radius: 24),
+          SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(child: AspectRatio(aspectRatio: 1.1, child: A2ZSkeleton(radius: 20))),
+              SizedBox(width: 10),
+              Expanded(child: AspectRatio(aspectRatio: 1.1, child: A2ZSkeleton(radius: 20))),
+            ],
+          ),
+          SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(child: AspectRatio(aspectRatio: 1.1, child: A2ZSkeleton(radius: 20))),
+              SizedBox(width: 10),
+              Expanded(child: AspectRatio(aspectRatio: 1.1, child: A2ZSkeleton(radius: 20))),
+            ],
+          ),
+          SizedBox(height: 20),
+          A2ZSkeletonList(count: 2),
+        ],
+      ),
+    );
+  }
+}
+
 class _CustomerHomeTab extends StatefulWidget {
   final VoidCallback onOpenMarket;
   final VoidCallback onOpenActivities;
@@ -344,7 +387,9 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
       ]),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-          return const LoadingView(label: 'جارٍ فتح أمانتك…');
+          // v16.46.3: هيكل لوحة بدل الدوار — يرسم شكل الرئيسية المعروف (بطاقة
+          // الرصيد ثم شبكة الخدمات ثم قائمة) أثناء التحميل الأولي فقط
+          return const _HomeDashboardSkeleton(label: 'جارٍ فتح أمانتك…');
         }
         // إصلاح: الفشل لم يكن يُعالج — كان يبقى «جارٍ التحميل» إلى الأبد
         if (snap.hasError) {
@@ -395,7 +440,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                   gradient: A2Z.balanceCardGradient,
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(
-                    color: const A2ZBrand.deepDark.withValues(alpha: 0.35),
+                    color: A2ZBrand.deepDark.withValues(alpha: 0.35),
                     width: 1.4,
                   ),
                   boxShadow: [
@@ -488,7 +533,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                       color: A2Z.nightCard2,
                                       shape: BoxShape.circle,
                                       border: Border.all(
-                                        color: const A2ZBrand.deepDark,
+                                        color: A2ZBrand.deepDark,
                                         width: 1.5,
                                       ),
                                     ),
@@ -800,7 +845,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                                       borderRadius: BorderRadius.circular(20),
                                       border: Border.all(
                                         color: sel
-                                            ? const A2ZBrand.deepDark
+                                            ? A2ZBrand.deepDark
                                             : Colors.white.withValues(
                                                 alpha: 0.2,
                                               ),
@@ -1341,14 +1386,14 @@ class _ActionCircleGold extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: const A2ZBrand.border.withValues(alpha: 0.5),
+                      color: A2ZBrand.border.withValues(alpha: 0.5),
                       width: 1.2,
                     ),
                   ),
                   alignment: Alignment.center,
                   child: Icon(
                     iconData,
-                    color: const A2ZBrand.border,
+                    color: A2ZBrand.border,
                     size: 22,
                   ),
                 ),

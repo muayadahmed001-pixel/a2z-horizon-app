@@ -33,13 +33,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   /// 0 = الكل، 1 = غير المقروءة فقط.
   int _filter = 0;
 
+  /// v16.46.3 (PERF-ROLES): تعليم تفاؤلي — الإشعار يظهر مقروءاً فور الضغطة
+  /// قبل أن يكتمل الطلب؛ بعد إعادة التحميل تُصحَّح الحالة من القاعدة (ويعود
+  /// غير مقروء إن فشل التعليم) مع توست خطأ.
+  final Set<int> _optimisticRead = <int>{};
+
+  bool _isRead(NotificationRow n) => n.read == 1 || _optimisticRead.contains(n.id);
+
   @override
   void initState() {
     super.initState();
     _future = context.read<AppState>().repo.notifications(context.read<AppState>().me!.id);
   }
 
-  Future<void> _reload() async {
+  /// يعيد الصفوف المحمّلة (أو null عند الخطأ) ليتحقق التعليم التفاؤلي منها.
+  Future<List<NotificationRow>?> _reload() async {
     final app = context.read<AppState>();
     final Future<List<NotificationRow>> next = app.repo.notifications(app.me!.id);
     setState(() {
@@ -47,8 +55,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     });
     // ننتظر انتهاء التحميل حتى يعمل مؤشر السحب للتحديث (RefreshIndicator)
     try {
-      await next;
-    } catch (_) {}
+      return await next;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _markAll() async {
@@ -70,9 +80,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Future<void> _open(NotificationRow n) async {
     final app = context.read<AppState>();
+    if (n.read != 1) setState(() => _optimisticRead.add(n.id));
     await app.markNotificationRead(n);
     if (!mounted) return;
-    await _reload();
+    // التحميل يُصحِّح الحالة من القاعدة: مقروءة بعد نجاح الطلب، أو غير
+    // مقروءة (تراجع تلقائي) إن فشل — مع توست يوضح السبب.
+    final List<NotificationRow>? rows = await _reload();
+    if (!mounted || n.read == 1) return;
+    if (rows == null || rows.any((NotificationRow r) => r.id == n.id && r.read != 1)) {
+      showA2ZToast(context, 'تعذر تعليم الإشعار مقروءاً', type: A2ZToastType.error);
+    }
+    setState(() => _optimisticRead.remove(n.id));
   }
 
   @override
@@ -109,7 +127,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 const SizedBox(height: A2ZSpace.md),
                 A2ZCard(
                   padding: const EdgeInsets.all(A2ZSpace.lg),
-                  child: A2ZSkeletonList(count: 5, itemHeight: 64),
+                  child: A2ZSkeletonList(count: 5),
                 ),
               ],
             );
@@ -126,7 +144,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             );
           }
           final List<NotificationRow> all = snap.data ?? const <NotificationRow>[];
-          final int unread = all.where((NotificationRow n) => n.read != 1).length;
+          final int unread = all.where((NotificationRow n) => !_isRead(n)).length;
 
           if (all.isEmpty) {
             return RefreshIndicator(
@@ -146,7 +164,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           }
 
           final List<NotificationRow> visible = _filter == 1
-              ? all.where((NotificationRow n) => n.read != 1).toList()
+              ? all.where((NotificationRow n) => !_isRead(n)).toList()
               : all;
 
           return Column(
@@ -194,6 +212,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           itemBuilder: (BuildContext context, int i) =>
                               _NotificationCard(
                             item: visible[i],
+                            unread: !_isRead(visible[i]),
                             onTap: () => _open(visible[i]),
                           ),
                         ),
@@ -208,15 +227,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 }
 
 class _NotificationCard extends StatelessWidget {
-  const _NotificationCard({required this.item, required this.onTap});
+  const _NotificationCard({required this.item, required this.unread, required this.onTap});
 
   final NotificationRow item;
+
+  /// حالة «غير مقروء» المعروضة (تشمل التعليم التفاؤلي قبل اكتمال الطلب).
+  final bool unread;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme cs = Theme.of(context).colorScheme;
-    final bool unread = item.read != 1;
     return A2ZCard(
       margin: const EdgeInsets.only(bottom: A2ZSpace.sm),
       padding: const EdgeInsets.symmetric(

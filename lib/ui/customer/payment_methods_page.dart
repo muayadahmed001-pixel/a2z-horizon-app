@@ -14,6 +14,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 
 class PaymentMethodsPage extends StatefulWidget {
   const PaymentMethodsPage({super.key});
@@ -563,7 +564,13 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
         label: const Text('أضف حسابك', style: TextStyle(fontWeight: FontWeight.w600)),
       ),
       body: _loading
-          ? const Center(child: LoadingView())
+          // v16.46.3: هيكل قائمة بدل الدوار — الحسابات بطاقات معروفة الشكل
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16, 24, 16, 32),
+                child: A2ZSkeletonList(count: 3),
+              ),
+            )
           : _error != null
               ? ErrorRetryCard(label: _error!, onRetry: _load)
               : RefreshIndicator(

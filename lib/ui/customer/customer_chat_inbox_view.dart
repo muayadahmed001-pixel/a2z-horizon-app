@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 import 'customer_direct_chat_view.dart';
 import 'store_chat_page.dart';
 
@@ -99,7 +100,16 @@ class _CustomerChatInboxViewState extends State<CustomerChatInboxView> {
         subtitle: 'المتاجر التي راسلتها ودعم المنصة المباشر',
       ),
       body: _loading
-          ? const LoadingView(label: 'جارٍ تحميل المحادثات…')
+          // v16.46.3: هيكل قائمة بدل الدوار — المحادثات قائمة صفوف معروفة الشكل
+          ? Semantics(
+              container: true,
+              label: 'جارٍ تحميل المحادثات…',
+              excludeSemantics: true,
+              child: const Padding(
+                padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
+                child: A2ZSkeletonList(count: 4),
+              ),
+            )
           : _error
               ? ErrorRetryCard(label: 'تعذر تحميل المحادثات', onRetry: _load)
               : RefreshIndicator(

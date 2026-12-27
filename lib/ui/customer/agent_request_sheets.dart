@@ -21,6 +21,7 @@ import '../common/fee_summary.dart';
 import '../common/picker_sheet.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
+import '../design/a2z_feedback.dart';
 import 'funding_hub.dart';
 
 // ============================================================
@@ -383,9 +384,10 @@ class _AgentRequestSheetState extends State<_AgentRequestSheet> {
       future: _agentsFuture,
       builder: (ctx, snap) {
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+          // v16.46.3: هيكل قائمة بدل الدوار (قائمة الوكلاء صفوف معروفة)
           return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 36),
-            child: LoadingView(label: 'جارٍ جلب الوكلاء…'),
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+            child: A2ZSkeletonList(count: 3),
           );
         }
         if (snap.hasError) {
@@ -1450,7 +1452,11 @@ class _MyAgentRequestsPageState extends State<MyAgentRequestsPage> {
           builder: (ctx, snap) {
             if (snap.connectionState == ConnectionState.waiting &&
                 !snap.hasData) {
-              return const LoadingView(label: 'جارٍ تحميل طلباتك…');
+              // v16.46.3: هيكل قائمة بدل الدوار (الطلبات بطاقات معروفة الشكل)
+              return const Padding(
+                padding: EdgeInsets.fromLTRB(14, 12, 14, 24),
+                child: A2ZSkeletonList(count: 4),
+              );
             }
             if (snap.hasError) {
               return ErrorRetryCard(
