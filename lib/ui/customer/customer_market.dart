@@ -417,6 +417,70 @@ class _MarketScreenState extends State<MarketScreen> {
       );
       return;
     }
+    // v3 المرجعي (quickOffer): منتجات مسار طرق البيع تُضاف بأفضل خيار جاهز
+    // من البطاقة مباشرة — حتى منتجات التشكيلات (أرخص تشكيلة متوفرة) وأصناف
+    // الوزن (حدها الأدنى) — دون فتح صفحة التفاصيل.
+    final info = ProductMethodInfo.fromProduct(p);
+    if (info.explicitMethod) {
+      List<ProductVariant> variants = const <ProductVariant>[];
+      try {
+        variants = await app.repo.variantsOf(p.id);
+      } catch (_) {}
+      final offer = quickOfferLine(p, info, variants: variants);
+      if (offer == null) {
+        if (!mounted) return;
+        A2ZToast.info(context, 'هذا الخيار غير متوفر حالياً');
+        return;
+      }
+      try {
+        await app.orders.addToCart(
+          app.me!.id,
+          p.id,
+          1,
+          deliveryMode: app.shoppingMode,
+          variantId: offer.variantId ?? 0,
+          unitPrice: offer.unitPrice,
+          stockUnits: offer.stockUnits ?? offer.foodStock,
+          optionsJson: jsonEncode({
+            'v': 1,
+            'method': info.method.id,
+            'summary': offer.summary,
+            'qty': 1,
+            'unitPrice': offer.unitPrice,
+            'quick': true,
+          }),
+        );
+        if (!mounted) return;
+        setState(() => _addedFlashId = p.id);
+        A2ZToast.success(
+          context,
+          'تمت إضافة ${p.name} • ${offer.summary}',
+        );
+        app.bump();
+        Future.delayed(const Duration(milliseconds: 1400), () {
+          if (mounted && _addedFlashId == p.id) {
+            setState(() => _addedFlashId = null);
+          }
+        });
+      } catch (e) {
+        if (!mounted) return;
+        final cleanMsg = e
+            .toString()
+            .replaceFirst(
+              RegExp(
+                r'^.*?(MERCHANT_DELIVERY_LOCK:|SELF_SHOPPING_LOCK:|MERCHANT_UNSUPPORTED:|OpFail:\s*)',
+              ),
+              '',
+            )
+            .replaceFirst(RegExp(r'^Exception:\s*'), '')
+            .trim();
+        A2ZToast.error(
+          context,
+          cleanMsg.isNotEmpty ? cleanMsg : 'تعذر إضافة «${p.name}» إلى السلة',
+        );
+      }
+      return;
+    }
     // v16.19 من الملف المرجعي المحدّث: منتج التشكيلات (مقاس/لون/سعة/RAM)
     // لا يُضاف بالنقر السريع — يُفتح صفحة المنتج لاختيار التشكيلة أولاً
     // (المخزون والسعر لكل تشكيلة مختلفان) كما في واجهة العميل المرجعية.

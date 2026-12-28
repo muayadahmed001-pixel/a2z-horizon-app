@@ -60,7 +60,7 @@ const List<SaleMethod> kSaleMethods = [
         'وجبات، بروست، مشويات، مشروبات، حلويات ومخبوزات — البيع بالنفر أو النص أو الربع أو الحبة مع الإضافات فقط (بدون كيلو نهائياً).',
     defaultUnit: 'نفر',
     pricingMode: 'food',
-    prepOptions: ['بدون إضافات', 'حار', 'بدون بصل', 'سادة'],
+    // v3 المرجعي: أقسام أوسع + عصائر ومشروبات وحلويات وكيك وآيسكريم
     sections: [
       'وجبات سريعة',
       'مشويات',
@@ -69,6 +69,9 @@ const List<SaleMethod> kSaleMethods = [
       'بيتزا ومعجنات',
       'أرز وأطباق رئيسية',
       'مقبلات وسلطات',
+      'عصائر ومشروبات',
+      'حلويات وكيك',
+      'آيسكريم',
       'حلويات وآيسكريم',
       'مقاهي ومخبوزات',
     ],
@@ -98,11 +101,6 @@ const List<SaleMethod> kSaleMethods = [
       'ساندوتش',
       'خبز',
       'فطور',
-      'رز',
-      'دجاج',
-      'لحم مشوي',
-      'شاي',
-      'حلوى',
     ],
   ),
   SaleMethod(
@@ -129,16 +127,28 @@ const List<SaleMethod> kSaleMethods = [
     prepOptions: ['تنظيف وتجهيز', 'تقطيع عادي', 'شرائح', 'مفروم', 'بدون تجهيز'],
     sections: [
       'لحوم طازجة',
+      'دجاج ودواجن',
       'أسماك وبحريات',
       'أجبان وألبان',
       'فواكه طازجة',
       'خضروات',
       'بهارات ومكسرات',
+      'دقيق وحبوب بالوزن',
+      'منتج عام بالوزن',
     ],
     keywords: [
       'لحم',
       'لحمة',
       'دقة',
+      'دجاج',
+      'دجاجة',
+      'دواجن',
+      'افخاذ',
+      'أفخاذ',
+      'صدور دجاج',
+      'اجنحة',
+      'أجنحة',
+      'دبابيس',
       'سمك',
       'عنتق',
       'سلمون',
@@ -161,9 +171,6 @@ const List<SaleMethod> kSaleMethods = [
       'كيلو',
       'جم',
       'جرام',
-      'خضروات',
-      'بطاطس',
-      'بصل',
     ],
   ),
   SaleMethod(
@@ -174,12 +181,23 @@ const List<SaleMethod> kSaleMethods = [
         'للملابس، الأحذية، الإكسسوارات، العبايات، الأثاث، الهواتف والأجهزة — مقاسات أو موديلات مع ألوان متعددة.',
     defaultUnit: 'قطعة',
     pricingMode: 'variants',
+    // v3 المرجعي: الأثاث انتقل للمتر، وهنا الإلكترونيات والأجهزة
     sections: [
       'ملابس رجالية ونسائية',
       'أحذية وحقائب',
       'إكسسوارات',
-      'أثاث ومفروشات',
-      'هواتف وإلكترونيات',
+      'هواتف وجوالات',
+      'لابتوبات وآيبادات',
+      'مودمات وشبكات',
+      'سماعات وإكسسوارات',
+      'شواحن وكوابل',
+      'إكسسوارات الجوالات',
+      'قطع غيار الجوالات',
+      'شاشات التلفزيون',
+      'رسيفرات',
+      'بطاريات وطاقة شمسية',
+      'أجهزة منزلية',
+      'أدوات كهربائية',
     ],
     keywords: [
       'ملابس',
@@ -196,10 +214,6 @@ const List<SaleMethod> kSaleMethods = [
       'إكسسوار',
       'اكسسوار',
       'ساعة',
-      'أريكة',
-      'كنب',
-      'سرير',
-      'طاولة',
       'هاتف',
       'جوال',
       'ايفون',
@@ -208,11 +222,7 @@ const List<SaleMethod> kSaleMethods = [
       'سماعة',
       'مقاس',
       'لون',
-      'كرسي',
-      'خزانة',
-      'تيشيرت',
-      'حقيبة',
-      'نظارة',
+      'كهربائ',
     ],
   ),
   SaleMethod(
@@ -229,7 +239,15 @@ const List<SaleMethod> kSaleMethods = [
     quickAmounts: [1000, 2000, 5000, 10000],
     prepLabel: 'خيار القص (اختياري)',
     prepOptions: ['قص حسب المقاس', 'لفة كاملة'],
-    sections: ['سجاد وموكيت', 'أقمشة وستائر', 'بلاط وسيراميك', 'أسلاك وحبال'],
+    // v3 المرجعي: أضيف «منتج عام بالأطوال» و«أثاث ومفروشات» (انتقلت من المقاسات)
+    sections: [
+      'منتج عام بالأطوال',
+      'أثاث ومفروشات',
+      'سجاد وموكيت',
+      'أقمشة وستائر',
+      'بلاط وسيراميك',
+      'أسلاك وحبال',
+    ],
     keywords: [
       'سجاد',
       'موكيت',
@@ -247,24 +265,31 @@ const List<SaleMethod> kSaleMethods = [
       'كيبل',
       'متر',
       'لفة',
-      'بورسلان',
+      'أثاث',
+      'أريكة',
+      'كنب',
+      'سرير',
+      'طاولة',
     ],
   ),
   SaleMethod(
     id: 'liter_price',
     name: 'طريقة إدخال باللتر أو الدبة والسعر',
     shortName: 'باللتر والسعر',
+    // v3 المرجعي: حُذفت وحدة «قلص»، والقسم «عصائر وسوائل» (المفتوحة) عاد
+    // للمسار اللتري؛ العصائر المعبأة منتجات عامة (قاعدة الاستنتاج أدناه).
     summary:
-        'لمحطات الوقود والمياه والغاز، والزيوت والعطور المفتوحة والمنظفات السائلة — البيع باللتر / الدبة / القلص أو بالمبلغ. العصائر والمشروبات المعبأة منتجات عامة تُسعّر بالقطعة والعبوة.',
+        'للزيوت، العصائر، العطور المفتوحة، المنظفات السائلة، الوقود والسوائل — البيع باللتر / الدبة أو بالمبلغ.',
     defaultUnit: 'لتر',
     pricingMode: 'measured',
     calcType: 'liter',
     amountUnitName: 'لتر',
-    units: ['قلص', 'دبة', 'لتر', 'نص لتر', 'جالون'],
+    units: ['لتر', 'نص لتر', 'دبة', 'جالون'],
     quickAmounts: [500, 800, 1000, 2400, 3000],
     prepLabel: 'خيار التعبئة أو التحضير (اختياري)',
     prepOptions: ['تعبئة محكمة', 'طبيعي طازج', 'بدون إضافات'],
     sections: [
+      'عصائر وسوائل',
       'زيوت طعام',
       'عطور مفتوحة',
       'منظفات سائلة',
@@ -273,8 +298,8 @@ const List<SaleMethod> kSaleMethods = [
     keywords: [
       'زيت',
       'زيوت',
+      'عصير',
       'دبة',
-      'قلص',
       'لتر',
       'جالون',
       'عطر مفتوح',
@@ -282,10 +307,7 @@ const List<SaleMethod> kSaleMethods = [
       'صابون سائل',
       'بترول',
       'ديزل',
-      'قاز',
-      'غاز',
-      'وقود',
-      'بنزين',
+      'سائل',
     ],
   ),
   SaleMethod(
@@ -296,13 +318,40 @@ const List<SaleMethod> kSaleMethods = [
         'للبقالات، السوبرماركت، الصيدليات، العصائر والمشروبات المعبأة، الدجاج المغلف بالأوزان الجاهزة، والمنتجات العامة — حبة / علبة / كيس / درزن / كرتون.',
     defaultUnit: 'حبة',
     pricingMode: 'unit_multi',
-    units: ['حبة', 'علبة', 'كيس', 'باكت', 'قرطاس', 'درزن', 'كرتون', 'شدة'],
+    // v3 المرجعي: 15 وحدة بيع (أضيفت عبوة/نص كيس/ربع كيس/شريط/طقم/جهاز/
+    // قارورة/جالون وحُذف «قرطاس») و14 قسماً تشمل المعلبات والسناكات
+    // والتجميل واللوازم والإطارات والمعدات.
+    units: [
+      'حبة',
+      'عبوة',
+      'علبة',
+      'كيس',
+      'نص كيس',
+      'ربع كيس',
+      'باكت',
+      'شريط',
+      'درزن',
+      'كرتون',
+      'شدة',
+      'طقم',
+      'جهاز',
+      'قارورة',
+      'جالون',
+    ],
     sections: [
       'بقالة ومواد غذائية',
+      'معلبات ومئونات',
+      'مشروبات ومثلجات',
+      'سناكات وتسالي',
       'مشروبات باردة',
-      'عصائر وسوائل',
+      'منظفات منزلية',
+      'صيدلية ومستلزمات',
+      'مواد تجميل وعناية',
+      'لوازم أطفال',
+      'إطارات وبطاريات سيارات',
+      'قطع غيار ومعدات',
+      'معدات صناعية وآلات',
       'مخبوزات مغلفة',
-      'أدوية ومستلزمات',
       'أدوات عامة',
     ],
     keywords: [
@@ -311,12 +360,9 @@ const List<SaleMethod> kSaleMethods = [
       'كيس',
       'باكت',
       'درزن',
-      'قرطاس',
       'كرتون',
       'شدة',
       'ماء',
-      'عصير',
-      'مشروب',
       'بيبسي',
       'كولا',
       'حليب',
@@ -334,13 +380,11 @@ const List<SaleMethod> kSaleMethods = [
       'ملوح',
       'برازيلي',
       'مجمد',
-      'سوبرماركت',
-      'بقالة',
-      'صيدلية',
     ],
   ),
 ];
 
+/// ألوان التشكيلات — v3 المرجعي: ستة ألوان (حُذف أحمر/وردي/بني/بنفسجي)
 const List<({String name, String hex})> kSaleColors = [
   (name: 'أسود', hex: '#141417'),
   (name: 'أبيض', hex: '#F8FAFC'),
@@ -348,12 +392,9 @@ const List<({String name, String hex})> kSaleColors = [
   (name: 'رمادي', hex: '#64748B'),
   (name: 'أزرق', hex: '#2563EB'),
   (name: 'أخضر', hex: '#16A34A'),
-  (name: 'أحمر', hex: '#DC2626'),
-  (name: 'وردي', hex: '#EC4899'),
-  (name: 'بني', hex: '#92400E'),
-  (name: 'بنفسجي', hex: '#7C3AED'),
 ];
 
+/// قوالب المقاسات — v3 المرجعي: سبعة قوالب (أضيف موديل/شاشة/قدرة)
 const List<({String id, String label, List<String> options})> kVariantPresets =
     [
       (
@@ -376,7 +417,313 @@ const List<({String id, String label, List<String> options})> kVariantPresets =
         label: 'سعة تخزين',
         options: ['64GB', '128GB', '256GB', '512GB'],
       ),
+      (
+        id: 'model',
+        label: 'موديل / إصدار',
+        options: ['قياسي', 'برو', 'مطور', 'أصلي'],
+      ),
+      (
+        id: 'screen',
+        label: 'مقاس الشاشة',
+        options: ['32 بوصة', '43 بوصة', '50 بوصة', '55 بوصة', '65 بوصة'],
+      ),
+      (
+        id: 'power',
+        label: 'القدرة / الموديل',
+        options: ['موديل قياسي', '500W', '1000W', '1500W', '2000W'],
+      ),
     ];
+
+// ============================================================
+// v3 المرجعي — قائمة إدخال الأنشطة: عشر مجموعات نشاط تُبنى فوق
+// طرق المحرك الست. التاجر يختار مجموعة النشاط ثم رمز المنتج،
+// فيُجهَّز القسم وطريقة البيع والوحدات/القوالب تلقائياً.
+// ============================================================
+
+/// رمز منتج داخل مجموعة نشاط (مثل: لحوم، جوالات، صيدلية…)
+class EntrySymbol {
+  final String id;
+  final String label;
+  /// من المرجع — لا يُعرض في الواجهة (قاعدة استبدال الإيموجي بأيقونات)
+  final String emoji;
+  final String defaultCategory;
+  /// وحدات وجبة افتراضية لرموز المطاعم (طبق/أحجام/جاك/قالب…)
+  final List<String> defaultMealOptions;
+  /// قالب مقاسات جاهز لرموز المقاسات (storage/model/screen/power…)
+  final String? variantPreset;
+  /// وحدات بيع مقترحة لرموز القطعة (عبوة/شريط/طقم…)
+  final List<String> suggestedUnits;
+  /// linear/area/volume لرموز المتر
+  final String? defaultDimensionMode;
+  /// وزن دقيق (بهارات/مكسرات) — خطوة جرام أدق في التفاصيل
+  final bool isFineWeight;
+
+  const EntrySymbol({
+    required this.id,
+    required this.label,
+    required this.emoji,
+    required this.defaultCategory,
+    this.defaultMealOptions = const [],
+    this.variantPreset,
+    this.suggestedUnits = const [],
+    this.defaultDimensionMode,
+    this.isFineWeight = false,
+  });
+}
+
+/// مجموعة نشاط تجاري (وزن، وجبات، جوالات، بقالة…) تربط بعشرات الرموز
+class EntryGroup {
+  final String id;
+  final String engineMethodId;
+  final String title;
+  final String shortTitle;
+  final String subtitle;
+  final String badge;
+  final List<EntrySymbol> symbols;
+
+  const EntryGroup({
+    required this.id,
+    required this.engineMethodId,
+    required this.title,
+    required this.shortTitle,
+    required this.subtitle,
+    required this.badge,
+    required this.symbols,
+  });
+}
+
+const List<EntryGroup> kEntryGroups = [
+  EntryGroup(
+    id: 'weight_price',
+    engineMethodId: 'weight_price',
+    title: 'إدخال منتجات بالوزن',
+    shortTitle: 'منتجات بالوزن',
+    subtitle: 'لحوم، دواجن، أسماك، فواكه، بهارات، أجبان، دقيق، أو عام بالوزن',
+    badge: 'كيلو / جرام',
+    symbols: [
+      EntrySymbol(id: 'sym_meat', label: 'لحوم', emoji: '🥩', defaultCategory: 'لحوم طازجة'),
+      EntrySymbol(id: 'sym_poultry', label: 'دواجن', emoji: '🍗', defaultCategory: 'دجاج ودواجن'),
+      EntrySymbol(id: 'sym_fish', label: 'أسماك وبحريات', emoji: '🐟', defaultCategory: 'أسماك وبحريات'),
+      EntrySymbol(id: 'sym_fruit', label: 'فواكه وخضار', emoji: '🍎', defaultCategory: 'فواكه طازجة'),
+      EntrySymbol(id: 'sym_spice', label: 'بهارات ومكسرات', emoji: '🌶️', defaultCategory: 'بهارات ومكسرات', isFineWeight: true),
+      EntrySymbol(id: 'sym_cheese', label: 'أجبان وألبان', emoji: '🧀', defaultCategory: 'أجبان وألبان'),
+      EntrySymbol(id: 'sym_flour', label: 'دقيق وحبوب', emoji: '🌾', defaultCategory: 'دقيق وحبوب بالوزن'),
+      EntrySymbol(id: 'sym_weight_gen', label: 'عام بالوزن', emoji: '⚖️', defaultCategory: 'منتج عام بالوزن'),
+    ],
+  ),
+  EntryGroup(
+    id: 'food_cafe',
+    engineMethodId: 'food_cafe',
+    title: 'وجبات ومطاعم وكافيه',
+    shortTitle: 'وجبات ومطاعم',
+    subtitle: 'مطاعم، مخبوزات وملوج، عصائر، كافيه، كيك وحلويات، آيسكريم',
+    badge: 'أحجام / قطع',
+    symbols: [
+      EntrySymbol(id: 'sym_food', label: 'طبق بسعر ثابت', emoji: '🥗', defaultCategory: 'أطباق رئيسية', defaultMealOptions: ['طبق']),
+      EntrySymbol(id: 'sym_portions', label: 'وحدات بيع', emoji: '🍗', defaultCategory: 'مشويات', defaultMealOptions: ['ربع', 'نصف', 'حبة كاملة', 'نفر']),
+      EntrySymbol(id: 'sym_sizes', label: 'طبق بأحجام', emoji: '🍔', defaultCategory: 'وجبات سريعة', defaultMealOptions: ['صغير', 'وسط', 'كبير']),
+      EntrySymbol(id: 'sym_bakery', label: 'مخبوزات وملوج', emoji: '🥖', defaultCategory: 'مقاهي ومخبوزات', defaultMealOptions: ['حبة', 'صغير', 'وسط', 'كبير']),
+      EntrySymbol(id: 'sym_juice', label: 'عصائر ومشروبات', emoji: '🧃', defaultCategory: 'عصائر ومشروبات', defaultMealOptions: ['صغير', 'وسط', 'كبير', 'جاك']),
+      EntrySymbol(id: 'sym_cafe', label: 'كافيه وساخن', emoji: '☕', defaultCategory: 'مقاهي ومخبوزات', defaultMealOptions: ['صغير', 'وسط', 'كبير']),
+      EntrySymbol(id: 'sym_sweets', label: 'كيك وحلويات', emoji: '🍰', defaultCategory: 'حلويات وكيك', defaultMealOptions: ['قطعة', 'صغير', 'وسط', 'كبير', 'قالب']),
+      EntrySymbol(id: 'sym_icecream', label: 'آيسكريم', emoji: '🍦', defaultCategory: 'آيسكريم', defaultMealOptions: ['كأس', 'كوب', 'صغير', 'وسط', 'كبير']),
+    ],
+  ),
+  EntryGroup(
+    id: 'variants_color',
+    engineMethodId: 'variants_color',
+    title: 'الملابس والأحذية',
+    shortTitle: 'ملابس وأحذية',
+    subtitle: 'ملابس، أحذية، حقائب وإكسسوارات بمقاسات وألوان مستقلة',
+    badge: 'مقاسات وألوان',
+    symbols: [
+      EntrySymbol(id: 'sym_clothes', label: 'ملابس', emoji: '👕', defaultCategory: 'ملابس رجالية ونسائية', variantPreset: 'clothes'),
+      EntrySymbol(id: 'sym_shoes', label: 'أحذية', emoji: '👟', defaultCategory: 'أحذية وحقائب', variantPreset: 'shoes'),
+      EntrySymbol(id: 'sym_bags', label: 'حقائب وإكسسوارات', emoji: '👜', defaultCategory: 'إكسسوارات', variantPreset: 'clothes'),
+    ],
+  ),
+  EntryGroup(
+    id: 'electronics_card',
+    engineMethodId: 'variants_color',
+    title: 'الجوالات والإلكترونيات',
+    shortTitle: 'جوالات وإلكترونيات',
+    subtitle: 'جوالات، لابتوبات وآيبادات، مودمات، سماعات، شواحن، إكسسوارات، قطع غيار، شاشات ورسيفرات',
+    badge: 'موديلات وسعات',
+    symbols: [
+      EntrySymbol(id: 'sym_phones', label: 'جوالات', emoji: '📱', defaultCategory: 'هواتف وجوالات', variantPreset: 'storage'),
+      EntrySymbol(id: 'sym_laptops', label: 'لابتوبات وآيبادات', emoji: '💻', defaultCategory: 'لابتوبات وآيبادات', variantPreset: 'storage'),
+      EntrySymbol(id: 'sym_modems', label: 'مودمات وشبكات', emoji: '📶', defaultCategory: 'مودمات وشبكات', variantPreset: 'model'),
+      EntrySymbol(id: 'sym_headsets', label: 'سماعات', emoji: '🎧', defaultCategory: 'سماعات وإكسسوارات', variantPreset: 'model'),
+      EntrySymbol(id: 'sym_chargers', label: 'شواحن وكوابل', emoji: '🔌', defaultCategory: 'شواحن وكوابل', variantPreset: 'model'),
+      EntrySymbol(id: 'sym_phone_acc', label: 'إكسسوارات جوالات', emoji: '📲', defaultCategory: 'إكسسوارات الجوالات', variantPreset: 'model'),
+      EntrySymbol(id: 'sym_phone_parts', label: 'قطع غيار جوالات', emoji: '🛠️', defaultCategory: 'قطع غيار الجوالات', variantPreset: 'model'),
+      EntrySymbol(id: 'sym_tv', label: 'شاشات تلفزيون', emoji: '📺', defaultCategory: 'شاشات التلفزيون', variantPreset: 'screen'),
+      EntrySymbol(id: 'sym_receivers', label: 'رسيفرات', emoji: '📡', defaultCategory: 'رسيفرات', variantPreset: 'model'),
+    ],
+  ),
+  EntryGroup(
+    id: 'appliances_energy',
+    engineMethodId: 'variants_color',
+    title: 'الكهربائيات والطاقة',
+    shortTitle: 'كهربائيات وطاقة',
+    subtitle: 'بطاريات، ألواح شمسية، غسالات، عصارات، أجهزة منزلية وأدوات كهربائية',
+    badge: 'قدرة / موديل',
+    symbols: [
+      EntrySymbol(id: 'sym_batteries', label: 'بطاريات', emoji: '🔋', defaultCategory: 'بطاريات وطاقة شمسية', variantPreset: 'power'),
+      EntrySymbol(id: 'sym_solar', label: 'ألواح شمسية', emoji: '☀️', defaultCategory: 'بطاريات وطاقة شمسية', variantPreset: 'power'),
+      EntrySymbol(id: 'sym_washers', label: 'غسالات', emoji: '🧺', defaultCategory: 'أجهزة منزلية', variantPreset: 'power'),
+      EntrySymbol(id: 'sym_juicers', label: 'عصارات وخلاطات', emoji: '🍹', defaultCategory: 'أجهزة منزلية', variantPreset: 'power'),
+      EntrySymbol(id: 'sym_appliances', label: 'أجهزة منزلية', emoji: '🏠', defaultCategory: 'أجهزة منزلية', variantPreset: 'power'),
+      EntrySymbol(id: 'sym_electrical', label: 'أدوات كهربائية', emoji: '⚡', defaultCategory: 'أدوات كهربائية', variantPreset: 'power'),
+    ],
+  ),
+  EntryGroup(
+    id: 'grocery_card',
+    engineMethodId: 'unit_general',
+    title: 'البقالة والمواد الغذائية',
+    shortTitle: 'بقالة ومواد غذائية',
+    subtitle: 'حبة، عبوة، درزن، كرتون، كيس، نص كيس، ربع كيس',
+    badge: 'حبة / كرتون / كيس',
+    symbols: [
+      EntrySymbol(id: 'sym_grocery_general', label: 'منتج عام', emoji: '📦', defaultCategory: 'بقالة ومواد غذائية', suggestedUnits: ['حبة']),
+      EntrySymbol(id: 'sym_grocery', label: 'مواد غذائية', emoji: '🛒', defaultCategory: 'بقالة ومواد غذائية', suggestedUnits: ['حبة', 'عبوة', 'درزن', 'كرتون', 'كيس', 'نص كيس', 'ربع كيس']),
+      EntrySymbol(id: 'sym_canned', label: 'معلبات ومئونات', emoji: '🥫', defaultCategory: 'معلبات ومئونات', suggestedUnits: ['حبة', 'علبة', 'شدة', 'كرتون']),
+      EntrySymbol(id: 'sym_cold_drinks', label: 'مشروبات ومثلجات', emoji: '🥤', defaultCategory: 'مشروبات ومثلجات', suggestedUnits: ['حبة', 'باكت', 'كرتون', 'درزن']),
+      EntrySymbol(id: 'sym_snacks', label: 'سناكات وتسالي', emoji: '🍿', defaultCategory: 'سناكات وتسالي', suggestedUnits: ['حبة', 'كيس', 'باكت', 'علبة', 'كرتون']),
+      EntrySymbol(id: 'sym_home_clean', label: 'منظفات منزلية', emoji: '🧴', defaultCategory: 'منظفات منزلية', suggestedUnits: ['حبة', 'عبوة', 'جالون', 'كرتون']),
+    ],
+  ),
+  EntryGroup(
+    id: 'pharmacy_card',
+    engineMethodId: 'unit_general',
+    title: 'الصيدلية والتجميل والأطفال',
+    shortTitle: 'صيدلية وتجميل',
+    subtitle: 'أدوية ومستلزمات طبية، مواد تجميل وعناية، ولوازم أطفال',
+    badge: 'عبوة / شريط / حبة',
+    symbols: [
+      EntrySymbol(id: 'sym_pharmacy', label: 'أدوية ومستلزمات', emoji: '💊', defaultCategory: 'صيدلية ومستلزمات', suggestedUnits: ['عبوة', 'شريط', 'حبة', 'كرتون']),
+      EntrySymbol(id: 'sym_cosmetics', label: 'تجميل وعناية', emoji: '💄', defaultCategory: 'مواد تجميل وعناية', suggestedUnits: ['حبة', 'عبوة', 'طقم']),
+      EntrySymbol(id: 'sym_baby', label: 'لوازم أطفال', emoji: '🍼', defaultCategory: 'لوازم أطفال', suggestedUnits: ['حبة', 'عبوة', 'باكت', 'كرتون']),
+    ],
+  ),
+  EntryGroup(
+    id: 'meter_price',
+    engineMethodId: 'meter_price',
+    title: 'أطوال وأبعاد (متر)',
+    shortTitle: 'أطوال وأبعاد',
+    subtitle: 'طولي، طول × عرض، أو طول × عرض × ارتفاع (أثاث، أرائك، أقمشة)',
+    badge: 'طول / مساحة / حجم',
+    symbols: [
+      EntrySymbol(id: 'sym_length_gen', label: 'منتج عام', emoji: '📏', defaultCategory: 'منتج عام بالأطوال'),
+      EntrySymbol(id: 'sym_sofa', label: 'أثاث وأرائك', emoji: '🛋️', defaultCategory: 'أثاث ومفروشات', defaultDimensionMode: 'volume'),
+      EntrySymbol(id: 'sym_fabric', label: 'أقمشة وستائر', emoji: '🧵', defaultCategory: 'أقمشة وستائر', defaultDimensionMode: 'area'),
+      EntrySymbol(id: 'sym_carpet', label: 'سجاد وموكيت', emoji: '🟫', defaultCategory: 'سجاد وموكيت', defaultDimensionMode: 'area'),
+      EntrySymbol(id: 'sym_wire', label: 'أسلاك وحبال', emoji: '🪢', defaultCategory: 'أسلاك وحبال', defaultDimensionMode: 'linear'),
+    ],
+  ),
+  EntryGroup(
+    id: 'liter_price',
+    engineMethodId: 'liter_price',
+    title: 'طرمبات ولترات وسوائل',
+    shortTitle: 'طرمبات ولترات',
+    subtitle: 'وقود، زيوت مفتوحة، منظفات، أو بالمبلغ',
+    badge: 'لتر / مبلغ',
+    symbols: [
+      EntrySymbol(id: 'sym_liter_general', label: 'منتج عام', emoji: '📦', defaultCategory: 'سوائل عامة', suggestedUnits: ['لتر']),
+      EntrySymbol(id: 'sym_pump', label: 'طرمبات ووقود', emoji: '⛽', defaultCategory: 'وقود ومشتقات'),
+      EntrySymbol(id: 'sym_oil', label: 'زيوت وسوائل مفتوحة', emoji: '🛢️', defaultCategory: 'زيوت طعام'),
+      EntrySymbol(id: 'sym_detergent', label: 'منظفات وعطور مفتوحة', emoji: '🧴', defaultCategory: 'منظفات سائلة'),
+    ],
+  ),
+  EntryGroup(
+    id: 'auto_industrial',
+    engineMethodId: 'unit_general',
+    title: 'إطارات وقطع غيار ومعدات',
+    shortTitle: 'قطع غيار ومعدات',
+    subtitle: 'إطارات وبطاريات، قطع غيار، معدات صناعية وآلات، ومنتج عام',
+    badge: 'قابل للتوسع',
+    symbols: [
+      EntrySymbol(id: 'sym_tires', label: 'إطارات وبطاريات سيارات', emoji: '🛞', defaultCategory: 'إطارات وبطاريات سيارات', suggestedUnits: ['حبة', 'طقم', 'كرتون']),
+      EntrySymbol(id: 'sym_spare_parts', label: 'قطع غيار عامة', emoji: '⚙️', defaultCategory: 'قطع غيار ومعدات', suggestedUnits: ['حبة', 'طقم', 'كرتون']),
+      EntrySymbol(id: 'sym_industrial', label: 'معدات صناعية وآلات', emoji: '🏭', defaultCategory: 'معدات صناعية وآلات', suggestedUnits: ['جهاز', 'حبة', 'طقم']),
+      EntrySymbol(id: 'sym_general', label: 'منتج عام', emoji: '📦', defaultCategory: 'أدوات عامة', suggestedUnits: ['حبة', 'علبة', 'كرتون']),
+    ],
+  ),
+];
+
+EntryGroup? entryGroupById(String? id) {
+  if (id == null) return null;
+  for (final g in kEntryGroups) {
+    if (g.id == id) return g;
+  }
+  return null;
+}
+
+EntrySymbol? entrySymbolById(String? id) {
+  if (id == null) return null;
+  for (final g in kEntryGroups) {
+    for (final s in g.symbols) {
+      if (s.id == id) return s;
+    }
+  }
+  return null;
+}
+
+/// مجموعة النشاط التي تستخدم طريقة محرك معينة (أول مطابقة)
+EntryGroup? entryGroupForMethod(String methodId) {
+  for (final g in kEntryGroups) {
+    if (g.engineMethodId == methodId) return g;
+  }
+  return null;
+}
+
+/// تطبيق رمز نشاط على بيانات الطريقة — مطابق لمنتقي الرموز في المرجع v3:
+/// يعيد بناء وحدات الوجبة من افتراضات الرمز (خصم المخزون: ربع 0.25،
+/// نصف 0.5، وإلا 1)، ويخصص وحدات اللتر والقوالب ونمط القياس.
+void applyEntrySymbol(ProductMethodInfo info, EntrySymbol sym) {
+  if (info.method.isFood && sym.defaultMealOptions.isNotEmpty) {
+    info.mealOptions = [
+      for (var i = 0; i < sym.defaultMealOptions.length; i++)
+        MethodOption(
+          id: 'o${i}_${DateTime.now().millisecondsSinceEpoch % 100000}',
+          name: sym.defaultMealOptions[i],
+          price: 0,
+          enabled: i == 0,
+          stockFactor: sym.defaultMealOptions[i] == 'ربع'
+              ? 0.25
+              : (sym.defaultMealOptions[i] == 'نصف' ? 0.5 : 1.0),
+        ),
+    ];
+  }
+  if (info.method.id == 'liter_price') {
+    info.multiUnits = [
+      MethodUnit(name: 'لتر', enabled: true, stockFactor: 1),
+    ];
+    info.prepOptions = [];
+  }
+  if (sym.suggestedUnits.isNotEmpty) {
+    info.multiUnits = [
+      for (final u in sym.suggestedUnits)
+        MethodUnit(
+          name: u,
+          enabled: true,
+          stockFactor: defaultUnitFactor(info.method, u),
+        ),
+    ];
+  }
+  final presetId = sym.variantPreset;
+  if (presetId != null && info.method.isVariants) {
+    final preset = kVariantPresets.firstWhere(
+      (p) => p.id == presetId,
+      orElse: () => kVariantPresets.first,
+    );
+    info.axis1 = preset.options.take(3).toList();
+  }
+  final dim = sym.defaultDimensionMode;
+  if (dim != null && info.method.calcType == 'meter') {
+    info.dimensionMode = dim;
+  }
+}
 
 SaleMethod saleMethodById(String? id) =>
     kSaleMethods.firstWhere((m) => m.id == id, orElse: () => kSaleMethods.last);
@@ -419,6 +766,14 @@ SaleMethod? suggestSaleMethod(String name) {
 }
 
 SaleMethod inferSaleMethod(String name, String category) {
+  // v3 المرجعي (قاعدة العميل): العصائر والمشروبات والحساء منتجات عامة
+  // تُسعّر بالقطعة والعبوة — تُكتشف من الاسم أو القسم قبل أي استنتاج آخر.
+  final juiceName = RegExp('(عصير|شوربه|حساء|مشروب|ليموناده)');
+  final juiceCat = RegExp('(عصائر وسوائل|مشروبات بارده)');
+  if (juiceName.hasMatch(normalizeArabic(name)) ||
+      juiceCat.hasMatch(normalizeArabic(category))) {
+    return saleMethodById('unit_general');
+  }
   final byName = suggestSaleMethod(name);
   if (byName != null) return byName;
   final cat = normalizeArabic(category);
@@ -426,6 +781,55 @@ SaleMethod inferSaleMethod(String name, String category) {
     if (m.sections.any((s) => normalizeArabic(s) == cat)) return m;
   }
   return saleMethodById('unit_general');
+}
+
+/// v3: خيارات تجهيز خاصة بنوع اللحم — تظهر للتاجر حسب اسم الصنف
+List<String> getProductSpecificPrepOptions(String name, SaleMethod method) {
+  if (method.calcType != 'weight') return List<String>.from(method.prepOptions);
+  final q = normalizeArabic(name);
+  if (RegExp('(دجاج|دجاجه|دواجن|افخاذ|صدور|اجنحه|دبابيس)').hasMatch(q)) {
+    return [
+      'كامل',
+      'نصف دجاجة',
+      'ربع دجاجة',
+      'صدور',
+      'أفخاذ',
+      'أجنحة',
+      'دبابيس',
+      'بدون جلد',
+      'تنظيف وتجهيز',
+    ];
+  }
+  if (RegExp('(لحم|لحمه|لحوم|مفروم|دقه|كباب)').hasMatch(q)) {
+    return [
+      'صافي',
+      'عادي',
+      'مفروم',
+      'مكعبات',
+      'شرائح',
+      'بدون عظم',
+      'تقطيع حسب الطلب',
+    ];
+  }
+  return List<String>.from(method.prepOptions);
+}
+
+/// v3: وحدات بيع مقترحة لاسم المنتج — العصائر تكوب/علبة/قارورة
+List<String> getSuggestedUnitsForProduct(String name, SaleMethod method) {
+  final q = normalizeArabic(name);
+  if (method.id == 'unit_general' &&
+      RegExp('(عصير|مشروب|ليموناده)').hasMatch(q)) {
+    return [
+      'كوب صغير',
+      'كوب وسط',
+      'كوب كبير',
+      'علبة',
+      'قارورة',
+    ].where((u) => method.units.contains(u)).toList();
+  }
+  return method.units
+      .take(method.pricingMode == 'measured' ? 3 : 1)
+      .toList();
 }
 
 String inferVariantPreset(String name) {
@@ -512,24 +916,55 @@ double meterMeasureValue({
 
 String formatWeightLabel(int grams) {
   final g = grams < 0 ? 0 : grams;
-  if (g >= 1000) {
-    final kg = (g / 1000).toStringAsFixed(2).replaceAll(RegExp(r'\.?0+$'), '');
-    return '$kg كيلو ($g جم)';
-  }
-  return '$g جرام';
+  // v3: تسميات ربع/نص/كيلو إلا ربع قبل الصيغة العشرية
+  if (g == 250) return 'ربع كيلو (0.25 كيلو)';
+  if (g == 500) return 'نص كيلو (0.5 كيلو)';
+  if (g == 750) return 'كيلو إلا ربع (0.75 كيلو)';
+  if (g == 1000) return '1 كيلو';
+  if (g == 1500) return '1.5 كيلو';
+  final kg = formatWeightDecimalKg(g);
+  if (g > 1500) return '$kg كيلو';
+  return '$kg كيلو ($g جم)';
+}
+
+/// v3: الوزن بالكيلو العشري («1.75» بلا أصفار زائدة)
+String formatWeightDecimalKg(int grams) {
+  final g = grams < 0 ? 0 : grams;
+  return (g / 1000).toStringAsFixed(2).replaceAll(RegExp(r'\.?0+$'), '');
+}
+
+/// v3: الزيادة بخطوات ربع كيلو (250 جم) — تصعد لأقرب حد إن كانت القيمة بين خطوتين
+int nextQuarterWeightGrams(int currentGrams, {int step = 250}) {
+  final g = currentGrams < 0 ? 0 : currentGrams;
+  final s = step < 50 ? 50 : step;
+  if (g % s != 0) return ((g / s).ceil()) * s;
+  return g + s;
+}
+
+/// v3: النقصان بخطوات ربع كيلو مع احترام الحد الأدنى للشراء
+int prevQuarterWeightGrams(int currentGrams, int minGrams, {int step = 250}) {
+  final g = currentGrams < 0 ? 0 : currentGrams;
+  final s = step < 50 ? 50 : step;
+  final minG = minGrams < 0 ? 0 : minGrams;
+  final next = (g % s != 0) ? ((g / s).floor()) * s : (g - s);
+  return next < minG ? minG : next;
 }
 
 /// عنصر سعر داخل الطريقة (وجبة/إضافة/طبخ) — السعر بالفلس
+/// v3: أضيف خصم المخزون (stockFactor) لوحدات الوجبة — كم وحدة مخزون
+/// تستهلكها الوحدة الواحدة (ربع دجاجة = 0.25).
 class MethodOption {
   String id;
   String name;
   int price;
   bool enabled;
+  double stockFactor;
   MethodOption({
     required this.id,
     required this.name,
     this.price = 0,
     this.enabled = true,
+    this.stockFactor = 1,
   });
 
   Map<String, Object?> toJson() => {
@@ -537,15 +972,22 @@ class MethodOption {
     'n': name,
     'p': price,
     'e': enabled,
+    'sf': stockFactor,
   };
   factory MethodOption.fromJson(Map m) => MethodOption(
     id: '${m['i'] ?? ''}',
     name: '${m['n'] ?? ''}',
     price: (m['p'] as num?)?.toInt() ?? 0,
     enabled: m['e'] != false,
+    stockFactor: (m['sf'] as num?)?.toDouble() ?? 1,
   );
-  MethodOption copy() =>
-      MethodOption(id: id, name: name, price: price, enabled: enabled);
+  MethodOption copy() => MethodOption(
+    id: id,
+    name: name,
+    price: price,
+    enabled: enabled,
+    stockFactor: stockFactor,
+  );
 }
 
 /// وحدة بيع مستقلة السعر ومعامل المخزون (كيلو/نص كيلو/حبة/كرتون…)
@@ -606,6 +1048,9 @@ class ProductMethodInfo {
   // باكت أو أي وحدة يكتبها التاجر؛ تُحفظ مع بيانات الطريقة وتُعرض بجوار
   // سعر الشراء في شاشة (٣) التسعير والتكلفة.
   String purchaseUnit;
+  // v3: رمز النشاط ومجموعته من قائمة الإدخال — يُستعادان في وضع التعديل
+  String symbolId;
+  String groupId;
 
   ProductMethodInfo({
     required this.method,
@@ -628,6 +1073,8 @@ class ProductMethodInfo {
     List<String>? axis2,
     Map<String, String>? colorHex,
     this.purchaseUnit = '',
+    this.symbolId = '',
+    this.groupId = '',
   }) : mealOptions = mealOptions ?? [],
        addons = addons ?? [],
        cookingOptions = cookingOptions ?? [],
@@ -660,18 +1107,24 @@ class ProductMethodInfo {
     mealOptions = [];
     addons = [];
     cookingOptions = [];
-    prepOptions = List<String>.from(m.prepOptions);
+    // v3 (ملاحظة العميل WA0096): أصناف الوزن تبقى بسيطة — لا خيارات تجهيز
+    // مفعّلة افتراضياً (تُفتح اختيارياً عند الحاجة).
+    prepOptions = m.isWeight ? <String>[] : List<String>.from(m.prepOptions);
     multiUnits = [];
     axis1 = [];
     axis2 = [];
     colorHex = {};
     purchaseUnit = '';
+    symbolId = '';
+    groupId = '';
     switch (m.id) {
       case 'food_cafe':
+        // v3: الافتراض قبل اختيار رمز النشاط (طبق/أحجام/وحدات بيع…)
         mealOptions = [
-          MethodOption(id: 'o1', name: 'ربع', price: 0),
-          MethodOption(id: 'o2', name: 'نص', price: 0),
-          MethodOption(id: 'o3', name: 'نفر / كامل', price: 0),
+          MethodOption(id: 'o1', name: 'صغير', price: 0),
+          MethodOption(id: 'o2', name: 'وسط', price: 0),
+          MethodOption(id: 'o3', name: 'كبير', price: 0),
+          MethodOption(id: 'o4', name: 'نفر / كامل', price: 0),
         ];
         break;
       case 'variants_color':
@@ -710,7 +1163,8 @@ class ProductMethodInfo {
     final raw = p.attributes[attrKey];
     if (raw != null && raw.trim().isNotEmpty) {
       try {
-        final m = jsonDecode(raw);
+        // v3: ترحيل وحدة «قلص» المحذوفة إلى «كوب» (كما في المرجع)
+        final m = jsonDecode(raw.replaceAll('قلص', 'كوب'));
         if (m is Map) return _fromMap(m, p);
       } catch (_) {}
     }
@@ -750,6 +1204,8 @@ class ProductMethodInfo {
       axis1: [for (final e in (m['axis1'] as List? ?? const [])) '$e'],
       axis2: [for (final e in (m['axis2'] as List? ?? const [])) '$e'],
       purchaseUnit: '${m['pu'] ?? ''}',
+      symbolId: '${m['sym'] ?? ''}',
+      groupId: '${m['grp'] ?? ''}',
     );
     info.mealOptions = [
       for (final e in (m['mealOptions'] as List? ?? const []))
@@ -878,6 +1334,8 @@ class ProductMethodInfo {
     'axis2': axis2,
     'colorHex': colorHex,
     'pu': purchaseUnit,
+    'sym': symbolId,
+    'grp': groupId,
   };
 
   String encode() => jsonEncode(toJson());
@@ -950,4 +1408,133 @@ class ProductMethodInfo {
     }
     return sum <= 1 ? 1 : sum.round();
   }
+}
+
+// ============================================================
+// v3 المرجعي — الإضافة السريعة من بطاقة المنتج (quickOffer):
+// يحسب أفضل خيار شراء جاهز بدون فتح صفحة التفاصيل: أرخص وحدة
+// وجبة متاحة، أرخص تشكيلة متوفرة، الحد الأدنى لأصناف الوزن، أو
+// أرخص وحدة بيع مفعّلة — مع استهلاك المخزون الصحيح لكل طريقة.
+// ============================================================
+
+/// سطر الإضافة السريعة — الأسعار بالفلس
+class QuickOfferLine {
+  final String summary;
+  final int unitPrice;
+  final int? variantId;
+  /// استهلاك المخزون الأساسي للطرق المقاسة (كيلو/متر/لتر × المعامل)
+  final double? stockUnits;
+  /// استهلاك مخزون الوجبة لكل وحدة (خصم المخزون) للطرق المطعمية
+  final double? foodStock;
+
+  const QuickOfferLine({
+    required this.summary,
+    required this.unitPrice,
+    this.variantId,
+    this.stockUnits,
+    this.foodStock,
+  });
+}
+
+QuickOfferLine? quickOfferLine(
+  Product p,
+  ProductMethodInfo info, {
+  List<ProductVariant>? variants,
+}) {
+  // غير المسعّر أو غير المفعّل أو النافد لا يُضاف بضغطة واحدة
+  if (!info.priced || p.active != 1) return null;
+  final int totalQty;
+  if (info.method.isVariants) {
+    final vs = variants ?? const <ProductVariant>[];
+    totalQty = vs.fold<int>(0, (s, v) => s + v.stockSteps);
+  } else {
+    totalQty = p.stock;
+  }
+  if (totalQty <= 0) return null;
+
+  var summary = p.unit.trim().isNotEmpty ? p.unit : info.method.defaultUnit;
+  var unitPrice = p.price;
+  int? variantId;
+  double? stockUnits;
+  double? foodStock;
+
+  T? cheapest<T>(List<T> rows, bool Function(T) enabled, num Function(T) price) {
+    final list = rows.where(enabled).toList()
+      ..sort((a, b) => price(a).compareTo(price(b)));
+    return list.isEmpty ? null : list.first;
+  }
+
+  if (info.method.isFood) {
+    final options = info.mealOptions
+        .where((o) => o.enabled && o.price > 0 && o.stockFactor <= p.stock)
+        .toList()
+      ..sort((a, b) => a.price.compareTo(b.price));
+    if (options.isNotEmpty) {
+      final option = options.first;
+      summary = option.name;
+      unitPrice = option.price;
+      foodStock = option.stockFactor;
+    } else if (info.mealOptions.isNotEmpty) {
+      return null; // وحدات موجودة لكن لا يفي المخزون بأي واحدة منها
+    }
+  } else if (info.method.isVariants) {
+    final vs = (variants ?? const <ProductVariant>[])
+        .where((v) => v.stockSteps > 0)
+        .toList()
+      ..sort((a, b) =>
+          (a.price ?? p.price).compareTo(b.price ?? p.price));
+    if (vs.isEmpty) return null;
+    final v = vs.first;
+    variantId = v.id;
+    final joined = v.options.values
+        .where((e) => e.toString().trim().isNotEmpty)
+        .join(' • ');
+    summary = joined.trim().isNotEmpty ? joined : v.label;
+    unitPrice = v.price ?? p.price;
+  } else if (info.method.isWeight) {
+    if (unitPrice <= 0) return null;
+    final minimum = info.weightMinInfo(p);
+    stockUnits = minimum.mode == 'amount' && minimum.minAmount > 0
+        ? minimum.minAmount / unitPrice
+        : (minimum.minGrams > 0 ? minimum.minGrams : 1000) / 1000;
+    unitPrice = minimum.minAmount > 0
+        ? minimum.minAmount
+        : (stockUnits * unitPrice).round();
+    summary = formatWeightLabel((stockUnits * 1000).round());
+  } else if (info.method.isMeasured && info.sellMode == 'amount') {
+    if (unitPrice <= 0) return null;
+    final amount = info.minAmount > 0 ? info.minAmount : unitPrice;
+    stockUnits = amount / unitPrice;
+    summary = calcApproxQtyLabel(amount, unitPrice, info.method.calcType);
+    unitPrice = amount;
+  } else if (info.method.calcType == 'meter' &&
+      (info.dimensionMode == 'area' || info.dimensionMode == 'volume')) {
+    summary = info.dimensionMode == 'area' ? '١ م²' : '١ م³';
+    stockUnits = 1;
+  } else {
+    final unit = cheapest<MethodUnit>(
+      info.multiUnits,
+      (u) => u.enabled && u.price > 0,
+      (u) => u.price,
+    );
+    if (unit != null) {
+      summary = unit.name;
+      unitPrice = unit.price;
+    } else if (info.multiUnits.isNotEmpty) {
+      return null; // وحدات موجودة لكن لا وحدة مفعّلة بسعر
+    }
+    if (info.method.isMeasured) {
+      final su = unit?.stockFactor ?? defaultUnitFactor(info.method, summary);
+      if (su == null || su <= 0) return null;
+      stockUnits = su;
+    }
+  }
+  if (unitPrice <= 0) return null;
+  return QuickOfferLine(
+    summary: summary,
+    unitPrice: unitPrice,
+    variantId: variantId,
+    stockUnits: stockUnits,
+    foodStock: foodStock,
+  );
 }

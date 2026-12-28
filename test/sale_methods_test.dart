@@ -64,26 +64,29 @@ void main() {
       expect(inferSaleMethod('صنف ٦', 'قسم غير معروف').id, 'unit_general');
     });
 
-    // v16.45 (قرار العميل ٢٠٢٦/١٢/٢١): «عصائر وسوائل» منتجات عامة — لا باللتر؛
-    // طريقة اللتر تخص محطات الوقود والمياه والغاز فقط.
+    // v3 المرجعي (A2Z-Product-Entry-v3): قاعدة العميل — العصائر والمشروبات
+    // والحساء منتجات عامة تُكتشف من الاسم/القسم قبل أي استنتاج بالكلمات.
+    // قسم «عصائر وسوائل» (المفتوحة باللتر) عاد لمسار اللتر في الأقسام،
+    // و«عصير» صارت كلمة لترية — وقاعدة الاسم تسبق الكلمات في infer.
     test('عصائر وسوائل منتج عام — القسم والأسماء لا تقترح اللتر', () {
       expect(inferSaleMethod('صنف ٧', 'عصائر وسوائل').id, 'unit_general');
       expect(suggestSaleMethod('ماء ٦٠٠ ملي')?.id, 'unit_general');
-      expect(suggestSaleMethod('عصير مانجو')?.id, 'unit_general');
+      expect(inferSaleMethod('عصير مانجو', '').id, 'unit_general');
       expect(suggestSaleMethod('بيبسي ٣٣٠ ملي')?.id, 'unit_general');
-      // محطات الوقود والغاز تبقى باللتر
-      expect(suggestSaleMethod('بنزين')?.id, 'liter_price');
+      // محطات الوقود والغاز تبقى باللتر (كلمات v3: بترول/ديزل/سائل)
+      expect(suggestSaleMethod('بترول')?.id, 'liter_price');
       expect(suggestSaleMethod('ديزل')?.id, 'liter_price');
-      expect(suggestSaleMethod('قاز')?.id, 'liter_price');
-      expect(saleMethodById('liter_price').sections.contains('عصائر وسوائل'), isFalse);
-      expect(saleMethodById('unit_general').sections.contains('عصائر وسوائل'), isTrue);
+      expect(suggestSaleMethod('سائل تنظيف')?.id, 'liter_price');
+      expect(saleMethodById('liter_price').sections.contains('عصائر وسوائل'), isTrue);
+      expect(saleMethodById('unit_general').sections.contains('عصائر وسوائل'), isFalse);
     });
   });
 
   group('ProductMethodInfo', () {
     test('blank يُهيّئ الحقول لكل طريقة كما في المرجع', () {
       final food = ProductMethodInfo.blank(saleMethodById('food_cafe'), name: 'بروست');
-      expect(food.mealOptions.map((o) => o.name).toList(), ['ربع', 'نص', 'نفر / كامل']);
+      // v3: الافتراض قبل اختيار رمز النشاط (رموز المطاعم تعيد بناءه بعدها)
+      expect(food.mealOptions.map((o) => o.name).toList(), ['صغير', 'وسط', 'كبير', 'نفر / كامل']);
       expect(food.multiUnits, isEmpty);
       expect(food.sellMode, 'unit');
 
@@ -110,6 +113,7 @@ void main() {
       info.mealOptions[0].price = 100000;
       info.mealOptions[1].price = 180000;
       info.mealOptions[2].price = 320000;
+      // v3: خيار رابع افتراضي «نفر / كامل» بلا سعر بعد
       info.addons = [
         MethodOption(id: 'a1', name: 'جبن إضافي', price: 20000, enabled: true),
         MethodOption(id: 'a2', name: 'صوص', price: 0, enabled: false),
@@ -123,7 +127,8 @@ void main() {
       expect(back.method.id, 'food_cafe');
       expect(back.priced, isTrue);
       expect(back.price4, 250000);
-      expect(back.mealOptions.map((o) => o.price).toList(), [100000, 180000, 320000]);
+      expect(back.mealOptions.map((o) => o.price).toList(), [100000, 180000, 320000, 0]);
+      expect(back.mealOptions.first.stockFactor, 1); // خصم المخزون v3 يُرمَّز ويُقرأ
       expect(back.addons.map((o) => o.name).toList(), ['جبن إضافي', 'صوص']);
       expect(back.addons[1].enabled, isFalse);
       expect(back.prepOptions, ['حار', 'سادة']);
@@ -249,8 +254,10 @@ void main() {
       expect(calcApproxQtyLabel(50000, 100000, 'meter'), '50 سم');
       expect(calcApproxQtyLabel(150000, 100000, 'liter'), '1.5 دبة / لتر');
       expect(calcApproxQtyLabel(50000, 100000, 'liter'), '500 مل');
-      expect(formatWeightLabel(500), '500 جرام');
-      expect(formatWeightLabel(1500), '1.5 كيلو (1500 جم)');
+      // v3: تسميات ربع/نص الكيلو بدل الجرام المجرد
+      expect(formatWeightLabel(500), 'نص كيلو (0.5 كيلو)');
+      expect(formatWeightLabel(1500), '1.5 كيلو');
+      expect(formatWeightLabel(2500), '2.5 كيلو');
       expect(normalizeArabic('أحمد  ـ  علي'), 'احمد علي');
       expect(defaultUnitFactor(saleMethodById('meter_price'), 'نص متر'), 0.5);
       expect(defaultUnitFactor(saleMethodById('liter_price'), 'دبة'), isNull);

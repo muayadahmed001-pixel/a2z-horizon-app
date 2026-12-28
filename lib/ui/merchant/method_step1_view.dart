@@ -20,8 +20,9 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/image_pick_sheet.dart';
 import '../common/widgets.dart';
+import 'entry_menu.dart';
 import 'method_flow_shared.dart';
-import 'sale_method_picker.dart';
+import 'method_step3_view.dart';
 import 'step123_shared.dart';
 
 class MethodStep1View extends StatefulWidget {
@@ -53,6 +54,11 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
   int? _editingId;
   String _editingName = '';
   bool _manualMethodLocked = false;
+  // v3 المرجعي: مرحلتا قائمة الإدخال — ٠ = مجموعة النشاط، ١ = الرمز،
+  // ٢ = رمز مختار فتظهر حقول المنتج.
+  int _entryStage = 0;
+  String? _groupId;
+  String? _symbolId;
 
   @override
   void initState() {
@@ -282,10 +288,47 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     _editingName = '';
     _sizeName = '';
     _manualMethodLocked = false;
+    _entryStage = 0;
+    _groupId = null;
+    _symbolId = null;
     final m = _info.method;
     _info = ProductMethodInfo.blank(m);
     final cats = _categoriesFor(m);
     _category = cats.isNotEmpty ? cats.first : m.sections.first;
+  }
+
+  /// v3: اختيار مجموعة نشاط — يبدّل طريقة المحرك ويجهّز القسم الأول
+  void _onGroupSelected(EntryGroup g) {
+    setState(() {
+      _groupId = g.id;
+      _symbolId = null;
+      _entryStage = 1;
+      _manualMethodLocked = true;
+      if (_info.method.id != g.engineMethodId) {
+        _switchMethod(
+          saleMethodById(g.engineMethodId),
+          preferredCategory: g.symbols.first.defaultCategory,
+        );
+      } else if (_validCategoryFor(_info.method, g.symbols.first.defaultCategory)) {
+        _category = g.symbols.first.defaultCategory;
+      }
+    });
+  }
+
+  /// v3: اختيار رمز منتج — يطبّق القسم والوحدات/القوالب الافتراضية
+  void _onSymbolSelected(EntrySymbol s) {
+    setState(() {
+      _symbolId = s.id;
+      _entryStage = 2;
+      _manualMethodLocked = true;
+      applyEntrySymbol(_info, s);
+      if (_validCategoryFor(_info.method, s.defaultCategory)) {
+        _category = s.defaultCategory;
+      } else {
+        _customCategories.add(s.defaultCategory);
+        _category = s.defaultCategory;
+      }
+    });
   }
 
   Future<void> _save() async {
@@ -315,6 +358,15 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
         error: true,
       );
       return;
+    }
+    // v3: الوجبة تُحفظ مسعّرة فوراً — كل وحدة مفعّلة تحتاج سعراً وخصم مخزون
+    if (_info.method.isFood) {
+      final rows = _info.mealOptions.where((o) => o.enabled).toList();
+      if (rows.isEmpty ||
+          rows.any((o) => o.price <= 0 || o.stockFactor <= 0)) {
+        toast(context, 'فعّل وحدة بيع وأدخل سعرها وكمية الخصم', error: true);
+        return;
+      }
     }
     setState(() => _saving = true);
 
@@ -368,6 +420,24 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
         qtyUnits: 10,
       );
     }
+    // v3: الوجبة تُسعّر فور حفظها — أقل سعر للوحدات المفعّلة سعر تجزئة
+    if (r.ok && r.entityId != null && _info.method.isFood) {
+      final prices = _info.mealOptions
+          .where((o) => o.enabled && o.price > 0)
+          .map((o) => o.price)
+          .toList();
+      if (prices.isNotEmpty) {
+        await app.repo.saveMethodPricing(
+          ownerId: app.me!.id,
+          productId: r.entityId!,
+          retailPrice: prices.reduce((a, b) => a < b ? a : b),
+          unit: _info.method.defaultUnit,
+          methodMeta: _info.toJson(),
+          activate: true,
+        );
+      }
+    }
+    final savedFood = _info.method.isFood;
     if (!mounted) return;
     setState(() {
       _saving = false;
@@ -375,10 +445,25 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     });
     toast(
       context,
-      r.ok ? 'تم الحفظ — انتقل لإدارة الكمية والتسعير' : r.message,
+      r.ok
+          ? (savedFood
+                ? 'تم حفظ الوجبة وأسعارها'
+                : 'تم حفظ الصنف! حدد سعره الآن في الخطوة (٣)')
+          : r.message,
       error: !r.ok,
     );
-    if (r.ok) await _reload();
+    if (r.ok) {
+      await _reload();
+      // v3: بعد حفظ صنف غير مسعّر ينتقل التاجر مباشرة إلى التسعير (٣)
+      if (!mounted || savedFood) return;
+      if (!context.mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MethodStep3View(initialStoreId: sid),
+        ),
+      );
+    }
   }
 
   Future<void> _startEdit(Product p) async {
@@ -403,6 +488,16 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
         );
       _info = info;
       _manualMethodLocked = true;
+      // v3: استعادة مرحلتي قائمة الإدخال — الرمز والمجموعة من بيانات الطريقة
+      var symId = info.symbolId.isNotEmpty ? info.symbolId : '';
+      if (entrySymbolById(symId) == null) symId = '';
+      var gid = info.groupId.isNotEmpty ? info.groupId : '';
+      if (entryGroupById(gid) == null) {
+        gid = entryGroupForMethod(info.method.id)?.id ?? '';
+      }
+      _entryStage = 2;
+      _symbolId = symId.isEmpty ? null : symId;
+      _groupId = gid.isEmpty ? null : gid;
       _category = p.category.trim().isEmpty
           ? info.method.sections.first
           : p.category.trim();
@@ -485,7 +580,6 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     final m = _info.method;
     final categories = _categoriesFor(m);
     if (!categories.contains(_category)) categories.insert(0, _category);
-    final detected = inferSaleMethod(_nameCtrl.text, _category);
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 28),
       children: [
@@ -539,20 +633,20 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
           const SizedBox(height: 10),
         ],
 
+        // ============ v3: قائمة إدخال الأنشطة والرموز ============
         FlowCard(
           padding: const EdgeInsets.all(13),
-          child: SaleMethodPicker(
-            selectedId: m.id,
-            onSelected: (method) {
-              setState(() {
-                if (_info.method.id != method.id) _switchMethod(method);
-                _manualMethodLocked = true;
-              });
-            },
+          child: EntryMenu(
+            selectedGroup: entryGroupById(_groupId),
+            selectedSymbol: entrySymbolById(_symbolId),
+            onGroupSelected: _onGroupSelected,
+            onSymbolSelected: _onSymbolSelected,
           ),
         ),
         const SizedBox(height: 12),
 
+        // v3 المرجعي: حقول المنتج تظهر بعد اختيار رمز النشاط
+        if (_entryStage == 2) ...[
         // ============ أولاً: بيانات المنتج الأساسية ============
         FlowCard(
           padding: const EdgeInsets.all(14),
@@ -707,59 +801,6 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
         ),
         const SizedBox(height: 12),
 
-        // ============ تجهيز المنتج تلقائياً ============
-        FlowCard(
-          padding: const EdgeInsets.all(13),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.auto_awesome_rounded,
-                    size: 17,
-                    color: A2Z.okOf(context),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    _manualMethodLocked
-                        ? 'طريقة البيع المحددة'
-                        : 'تجهيز المنتج تلقائياً',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: A2Z.inkOf(context),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 5),
-              Text(
-                _manualMethodLocked
-                    ? 'سيبقى هذا النوع محدداً أثناء كتابة الاسم واختيار القسم. يمكنك تغييره من البطاقات أعلاه.'
-                    : 'اكتب اسم المنتج واختر القسم. يجهّز النظام الحقول ووحدة البيع المناسبة تلقائياً، ويمكنك تثبيت طريقة من البطاقات أعلاه.',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  height: 1.55,
-                  color: A2Z.ink3Of(context),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _manualMethodLocked
-                    ? 'طريقة البيع: ${m.shortName}'
-                    : 'إعداد البيع المقترح: ${detected.shortName}',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: A2Z.okOf(context),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
         // ============ ثانياً: تفاصيل المنتج ============
         FlowCard(
           padding: const EdgeInsets.all(14),
@@ -805,6 +846,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                 info: _info,
                 currentSizeName: _sizeName,
                 onSizeName: (v) => setState(() => _sizeName = v),
+                fixedSingleOption: _symbolId == 'sym_food',
                 onChanged: () {},
               ),
               const SizedBox(height: 12),
@@ -869,6 +911,33 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
           ),
         ),
         const SizedBox(height: 18),
+        ] else ...[
+          // v3: إرشاد قبل اختيار الرمز — الحقول مخفية حتى اكتمال الاختيار
+          FlowCard(
+            padding: const EdgeInsets.all(13),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.touch_app_rounded,
+                  size: 18,
+                  color: A2Z.okOf(context),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    'اختر نشاط متجرك ثم رمز المنتج أعلاه — تظهر حقول الإدخال فوراً وتُجهَّز طريقة البيع والوحدات والقسم تلقائياً.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.55,
+                      color: A2Z.ink3Of(context),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+        ],
 
         // ============ الأصناف المدخلة ============
         FlowCard(

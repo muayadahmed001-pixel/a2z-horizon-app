@@ -259,12 +259,15 @@ class MethodSetupFields extends StatefulWidget {
   // لتُحفظ مع اسم المنتج (sizeName) كما في نموذج التاجر الكامل.
   final String currentSizeName;
   final ValueChanged<String>? onSizeName;
+  /// v3: رمز «طبق بسعر ثابت» — وحدة وجبة واحدة بلا إضافة وحدات
+  final bool fixedSingleOption;
   const MethodSetupFields({
     super.key,
     required this.info,
     required this.onChanged,
     this.currentSizeName = '',
     this.onSizeName,
+    this.fixedSingleOption = false,
   });
 
   @override
@@ -333,125 +336,237 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
     );
   }
 
-  // ---------- مطاعم وكافيهات: الأحجام والوجبات + الإضافات (أسماء فقط، الأسعار في ٣) ----------
+  // ---------- مطاعم وكافيهات: v3 — وحدات الوجبة بأسعارها وخصم المخزون ----------
   List<Widget> _buildFood(BuildContext context) {
     return [
-      _miniTitle(context, 'أصناف/أحجام الوجبة (تسعّرها في الخطوة ٣)'),
-      for (var i = 0; i < info.mealOptions.length; i++)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  key: ValueKey('meal_${info.mealOptions[i].id}'),
-                  initialValue: info.mealOptions[i].name,
-                  style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
-                  decoration: methodInputDecoration(
-                    context,
-                    hint: 'اسم الحجم (عادي/وسط/كبير)',
-                    prefixIcon: const Icon(
-                      Icons.restaurant_menu_rounded,
-                      size: 18,
-                    ),
-                  ),
-                  onChanged: (v) {
-                    info.mealOptions[i].name = v.trim();
-                    widget.onChanged();
-                  },
-                ),
-              ),
-              IconButton(
-                tooltip: 'حذف',
-                icon: Icon(
-                  Icons.close_rounded,
-                  size: 18,
-                  color: A2Z.destructiveOf(context),
-                ),
-                onPressed: info.mealOptions.length <= 1
-                    ? null
-                    : () {
-                        info.mealOptions.removeAt(i);
-                        _notify();
-                      },
-              ),
-            ],
-          ),
-        ),
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(
-          onPressed: () {
-            info.mealOptions.add(
-              MethodOption(id: _newId('m'), name: '', price: 0),
-            );
-            _notify();
-          },
-          icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text(
-            'إضافة حجم/صنف',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-        ),
+      _miniTitle(
+        context,
+        widget.fixedSingleOption
+            ? 'السعر الثابت للطبق'
+            : 'وحدات الوجبة وأسعارها (تُحفظ مسعّرة فوراً)',
       ),
+      for (var i = 0; i < info.mealOptions.length; i++)
+        _mealOptionRow(context, i),
+      if (!widget.fixedSingleOption)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () {
+              info.mealOptions.add(
+                MethodOption(
+                  id: _newId('m'),
+                  name: '',
+                  price: 0,
+                  enabled: true,
+                  stockFactor: 1,
+                ),
+              );
+              _notify();
+            },
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text(
+              '＋ إضافة وحدة بيع',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
       const SizedBox(height: 6),
-      _miniTitle(context, 'الإضافات (اختيارية — فعّل سعرها في الخطوة ٣)'),
-      for (var i = 0; i < info.addons.length; i++)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  key: ValueKey('addon_${info.addons[i].id}'),
-                  initialValue: info.addons[i].name,
-                  style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
-                  decoration: methodInputDecoration(
-                    context,
-                    hint: 'إضافة (جبنة/بطاطس/مشروب)',
-                    prefixIcon: const Icon(
-                      Icons.add_circle_outline_rounded,
-                      size: 18,
-                    ),
-                  ),
-                  onChanged: (v) {
-                    info.addons[i].name = v.trim();
-                    widget.onChanged();
-                  },
-                ),
+      _miniTitle(context, 'الإضافات والتوابع (اختياري — بسعرها)'),
+      for (var i = 0; i < info.addons.length; i++) _addonRow(context, i),
+      Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _customAddonCtrl,
+              decoration: methodInputDecoration(
+                context,
+                hint: 'أضف إضافة اختيارية (مثال: صوص / جبن / تغليف)',
               ),
-              IconButton(
-                tooltip: 'حذف',
-                icon: Icon(
-                  Icons.close_rounded,
-                  size: 18,
-                  color: A2Z.destructiveOf(context),
-                ),
-                onPressed: () {
-                  info.addons.removeAt(i);
-                  _notify();
-                },
-              ),
-            ],
+              onSubmitted: (_) => _addCustomAddon(),
+            ),
           ),
-        ),
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(
-          onPressed: () {
-            info.addons.add(
-              MethodOption(id: _newId('a'), name: '', price: 0, enabled: false),
-            );
-            _notify();
-          },
-          icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text(
-            'إضافة إضافة',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          const SizedBox(width: 6),
+          FilledButton.tonal(
+            onPressed: _addCustomAddon,
+            child: const Text('إضافة'),
           ),
-        ),
+        ],
       ),
     ];
+  }
+
+  /// صف وحدة وجبة v3: تمكين + اسم + السعر (ر.ي) + خصم المخزون
+  Widget _mealOptionRow(BuildContext context, int i) {
+    final o = info.mealOptions[i];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: A2Z.softBgOf(context),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: A2Z.lineOf(context)),
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: Checkbox(
+                    value: o.enabled,
+                    onChanged: (v) {
+                      o.enabled = v == true;
+                      _notify();
+                    },
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: TextFormField(
+                    key: ValueKey('meal_${o.id}'),
+                    initialValue: o.name,
+                    style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
+                    decoration: methodInputDecoration(
+                      context,
+                      hint: 'اسم الوحدة (ربع/نص/نفر/وسط…)',
+                    ),
+                    onChanged: (v) {
+                      o.name = v.trim();
+                      widget.onChanged();
+                    },
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'حذف',
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: A2Z.destructiveOf(context),
+                  ),
+                  onPressed: info.mealOptions.length <= 1
+                      ? null
+                      : () {
+                          info.mealOptions.removeAt(i);
+                          _notify();
+                        },
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    key: ValueKey('meal_price_${o.id}'),
+                    initialValue: o.price > 0 ? Money.fmt(o.price) : '',
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
+                    decoration: methodInputDecoration(
+                      context,
+                      label: 'السعر (ر.ي)',
+                      suffixText: 'ر.ي',
+                    ),
+                    onChanged: (v) {
+                      final parsed = Money.parseCur(v);
+                      o.price = parsed < 0 ? 0 : parsed;
+                      widget.onChanged();
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextFormField(
+                    key: ValueKey('meal_factor_${o.id}'),
+                    initialValue: o.stockFactor == o.stockFactor.roundToDouble()
+                        ? '${o.stockFactor.round()}'
+                        : '${o.stockFactor}',
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
+                    decoration: methodInputDecoration(
+                      context,
+                      label: 'خصم المخزون',
+                      suffixText: 'وحدة',
+                    ),
+                    onChanged: (v) {
+                      final d = double.tryParse(v.trim());
+                      o.stockFactor = (d == null || d <= 0) ? 1 : d;
+                      widget.onChanged();
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// صف إضافة وجبة v3: الاسم + السعر + حذف
+  Widget _addonRow(BuildContext context, int i) {
+    final a = info.addons[i];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextFormField(
+              key: ValueKey('addon_${a.id}'),
+              initialValue: a.name,
+              style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
+              decoration: methodInputDecoration(
+                context,
+                hint: 'إضافة (جبنة/بطاطس/صوص…)',
+              ),
+              onChanged: (v) {
+                a.name = v.trim();
+                widget.onChanged();
+              },
+            ),
+          ),
+          const SizedBox(width: 6),
+          SizedBox(
+            width: 96,
+            child: TextFormField(
+              key: ValueKey('addon_price_${a.id}'),
+              initialValue: a.price > 0 ? Money.fmt(a.price) : '',
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
+              decoration: methodInputDecoration(
+                context,
+                label: 'السعر',
+                suffixText: 'ر.ي',
+              ),
+              onChanged: (v) {
+                final parsed = Money.parseCur(v);
+                a.price = parsed < 0 ? 0 : parsed;
+                widget.onChanged();
+              },
+            ),
+          ),
+          IconButton(
+            tooltip: 'حذف',
+            icon: Icon(
+              Icons.close_rounded,
+              size: 18,
+              color: A2Z.destructiveOf(context),
+            ),
+            onPressed: () {
+              info.addons.removeAt(i);
+              _notify();
+            },
+          ),
+        ],
+      ),
+    );
   }
 
   // ---------- بالكيلو أو السعر ----------

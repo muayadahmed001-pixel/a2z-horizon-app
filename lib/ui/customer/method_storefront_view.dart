@@ -257,6 +257,60 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
     }
   }
 
+  /// v3 المرجعي (quickAdd): إضافة أفضل خيار جاهز من البطاقة مباشرة —
+  /// أرخص وحدة وجبة/تشكيلة متوفرة، أو الحد الأدنى لأصناف الوزن، أو
+  /// أرخص وحدة بيع — دون فتح صفحة التفاصيل.
+  Future<void> _quickAdd(Product p) async {
+    final app = context.read<AppState>();
+    if (app.me == null) {
+      toast(context, 'يرجى تسجيل الدخول أولاً لإضافة منتجات إلى السلة', error: true);
+      return;
+    }
+    final info = _infos[p.id] ?? ProductMethodInfo.fromProduct(p);
+    final offer = quickOfferLine(p, info, variants: _variants[p.id]);
+    if (offer == null) {
+      toast(context, 'هذا الخيار غير متوفر', error: true);
+      return;
+    }
+    try {
+      await app.orders.addToCart(
+        app.me!.id,
+        p.id,
+        1,
+        deliveryMode: app.shoppingMode,
+        variantId: offer.variantId ?? 0,
+        unitPrice: offer.unitPrice,
+        stockUnits: offer.stockUnits ?? offer.foodStock,
+        optionsJson: jsonEncode({
+          'v': 1,
+          'method': info.method.id,
+          'summary': offer.summary,
+          'qty': 1,
+          'unitPrice': offer.unitPrice,
+          'quick': true,
+        }),
+      );
+      if (!mounted) return;
+      toast(context, 'تمت إضافة ${p.name} • ${offer.summary}');
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      final clean = e
+          .toString()
+          .replaceFirst(
+            RegExp(r'^.*?(MERCHANT_DELIVERY_LOCK:|SELF_SHOPPING_LOCK:|MERCHANT_UNSUPPORTED:|OpFail:\s*)'),
+            '',
+          )
+          .replaceFirst(RegExp(r'^Exception:\s*'), '')
+          .trim();
+      toast(
+        context,
+        clean.isNotEmpty ? clean : 'تعذر إضافة «${p.name}» إلى السلة',
+        error: true,
+      );
+    }
+  }
+
   Future<void> _openDetail(Product p) async {
     final info = _infos[p.id] ?? ProductMethodInfo.fromProduct(p);
     await Navigator.push<bool>(
@@ -784,6 +838,7 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                               cols: cols,
                               onOpen: () => _openDetail(p),
                               onFav: () => _toggleFavorite(p.id),
+                              onQuickAdd: () => _quickAdd(p),
                             );
                           },
                         );
@@ -1038,6 +1093,8 @@ class _ProductCard extends StatelessWidget {
   final int cols;
   final VoidCallback onOpen;
   final VoidCallback onFav;
+  // v3 المرجعي: الإضافة السريعة من البطاقة دون فتح التفاصيل
+  final VoidCallback? onQuickAdd;
 
   const _ProductCard({
     required this.product,
@@ -1049,6 +1106,7 @@ class _ProductCard extends StatelessWidget {
     required this.cols,
     required this.onOpen,
     required this.onFav,
+    this.onQuickAdd,
   });
 
   @override
@@ -1065,6 +1123,8 @@ class _ProductCard extends StatelessWidget {
         m.isUnitMulti ||
         (m.isMeasured && !m.isWeight && info.sellMode != 'amount');
     final starting = info.customerStartingPrice(p, variants: variants);
+    // v3: أفضل خيار جاهز للإضافة السريعة — ملخصه يظهر فوق السعر
+    final offer = quickOfferLine(p, info, variants: variants);
     final minimumPurchase = m.isWeight
         ? info.weightMinInfo(p).minAmount
         : (m.isMeasured && info.sellMode == 'amount' && info.minAmount > 0
@@ -1262,7 +1322,11 @@ class _ProductCard extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                priceFrom ? 'يبدأ من' : 'السعر',
+                                offer != null
+                                    ? offer.summary
+                                    : (priceFrom ? 'يبدأ من' : 'السعر'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontSize: 9,
                                   color: _kMuted,
@@ -1277,7 +1341,9 @@ class _ProductCard extends StatelessWidget {
                                   TextSpan(
                                     children: [
                                       TextSpan(
-                                        text: Money.fmt(starting),
+                                        text: Money.fmt(
+                                          offer?.unitPrice ?? starting,
+                                        ),
                                         style: TextStyle(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w600,
@@ -1300,21 +1366,48 @@ class _ProductCard extends StatelessWidget {
                             ],
                           ),
                         ),
+                        // v3: زر «＋ إضافة» — يضيف أفضل خيار جاهز للسلة مباشرة،
+                        // ويعطَّل (رمادي) إن لم يتوفر خيار جاهز
                         GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onTap: onOpen,
+                          onTap: offer == null ? null : onQuickAdd,
                           child: Container(
-                            width: 32,
                             height: 32,
+                            padding: const EdgeInsets.symmetric(horizontal: 11),
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: _kBrandSoftOf(context),
+                              color: offer == null
+                                  ? A2Z.softBgOf(context)
+                                  : _kBrandSoftOf(context),
                               borderRadius: BorderRadius.circular(11),
+                              border: Border.all(
+                                color: offer == null
+                                    ? A2Z.lineOf(context)
+                                    : Colors.transparent,
+                              ),
                             ),
-                            child: const Icon(
-                              Icons.add_rounded,
-                              size: 17,
-                              color: _kBrandAccent,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.add_rounded,
+                                  size: 15,
+                                  color: offer == null
+                                      ? A2Z.ink3Of(context)
+                                      : _kBrandAccent,
+                                ),
+                                const SizedBox(width: 2),
+                                Text(
+                                  'إضافة',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: offer == null
+                                        ? A2Z.ink3Of(context)
+                                        : _kBrandAccent,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),

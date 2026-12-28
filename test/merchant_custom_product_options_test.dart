@@ -19,9 +19,13 @@ void main() {
     );
 
     // دورة 25: وحدة البيع قائمة منسدلة — الوحدة الخاصة عبر «إضافة وحدة أخرى…»
+    // v3: وحدات المنتج العام صارت 15، فبند الإضافة صار أسفل القائمة — نمرر
+    // القائمة لأسفل قبل النقر عليه.
     final saleUnit = find.byType(DropdownButtonFormField<String>).first;
     await tester.ensureVisible(saleUnit);
     await tester.tap(saleUnit);
+    await tester.pumpAndSettle();
+    await tester.drag(find.text('حبة').last, const Offset(0, -450));
     await tester.pumpAndSettle();
     await tester.tap(find.text('إضافة وحدة أخرى…').last);
     await tester.pumpAndSettle();
