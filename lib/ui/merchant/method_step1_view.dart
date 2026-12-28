@@ -359,12 +359,15 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
       );
       return;
     }
-    // v3: الوجبة تُحفظ مسعّرة فوراً — كل وحدة مفعّلة تحتاج سعراً وخصم مخزون
+    // ملاحظة العميل: التسعير كله في الخطوة (٣) — الحفظ هنا ينقل إليها
+    // مباشرة لأي صنف؛ يكفي اسم وحدة وجبة مفعّلة واحدة (السعر يُدخل في ٣).
     if (_info.method.isFood) {
-      final rows = _info.mealOptions.where((o) => o.enabled).toList();
-      if (rows.isEmpty ||
-          rows.any((o) => o.price <= 0 || o.stockFactor <= 0)) {
-        toast(context, 'فعّل وحدة بيع وأدخل سعرها وكمية الخصم', error: true);
+      final rows = _info
+          .mealOptions
+          .where((o) => o.enabled && o.name.trim().isNotEmpty)
+          .toList();
+      if (rows.isEmpty) {
+        toast(context, 'أدخل اسم وحدة وجبة واحدة على الأقل', error: true);
         return;
       }
     }
@@ -420,24 +423,6 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
         qtyUnits: 10,
       );
     }
-    // v3: الوجبة تُسعّر فور حفظها — أقل سعر للوحدات المفعّلة سعر تجزئة
-    if (r.ok && r.entityId != null && _info.method.isFood) {
-      final prices = _info.mealOptions
-          .where((o) => o.enabled && o.price > 0)
-          .map((o) => o.price)
-          .toList();
-      if (prices.isNotEmpty) {
-        await app.repo.saveMethodPricing(
-          ownerId: app.me!.id,
-          productId: r.entityId!,
-          retailPrice: prices.reduce((a, b) => a < b ? a : b),
-          unit: _info.method.defaultUnit,
-          methodMeta: _info.toJson(),
-          activate: true,
-        );
-      }
-    }
-    final savedFood = _info.method.isFood;
     if (!mounted) return;
     setState(() {
       _saving = false;
@@ -445,18 +430,15 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     });
     toast(
       context,
-      r.ok
-          ? (savedFood
-                ? 'تم حفظ الوجبة وأسعارها'
-                : 'تم حفظ الصنف! حدد سعره الآن في الخطوة (٣)')
-          : r.message,
+      r.ok ? 'تم حفظ الصنف! حدد سعره الآن في الخطوة (٣)' : r.message,
       error: !r.ok,
     );
     if (r.ok) {
       await _reload();
-      // v3: بعد حفظ صنف غير مسعّر ينتقل التاجر مباشرة إلى التسعير (٣)
-      if (!mounted || savedFood) return;
-      if (!context.mounted) return;
+      // ملاحظة العميل: بعد حفظ أي صنف — وجبات وغيرها — انتقال مباشر
+      // للتسعير (٣) كما بالملف؛ أسعار وحدات الوجبة المدخولة في (١)
+      // تعبّئ شاشة التسعير مسبقاً.
+      if (!mounted || !context.mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -898,7 +880,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                       : Text(
                           _editingId != null
                               ? 'حفظ تعديلات الصنف'
-                              : 'حفظ الصنف والانتقال لإدارة الكمية والتسعير',
+                              : 'حفظ الصنف والانتقال للتسعير (٣)',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 13.5,
