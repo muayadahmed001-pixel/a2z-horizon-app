@@ -22,7 +22,6 @@ import '../common/image_pick_sheet.dart';
 import '../common/widgets.dart';
 import 'entry_menu.dart';
 import 'method_flow_shared.dart';
-import 'method_step3_view.dart';
 import 'step123_shared.dart';
 
 class MethodStep1View extends StatefulWidget {
@@ -54,9 +53,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
   int? _editingId;
   String _editingName = '';
   bool _manualMethodLocked = false;
-  // v3 المرجعي: مرحلتا قائمة الإدخال — ٠ = مجموعة النشاط، ١ = الرمز،
-  // ٢ = رمز مختار فتظهر حقول المنتج.
-  int _entryStage = 0;
+  // v3 المرجعي: نشاط ورمز قائمة الإدخال (null = تلقائي من الاسم والقسم)
   String? _groupId;
   String? _symbolId;
 
@@ -288,7 +285,6 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     _editingName = '';
     _sizeName = '';
     _manualMethodLocked = false;
-    _entryStage = 0;
     _groupId = null;
     _symbolId = null;
     final m = _info.method;
@@ -297,12 +293,19 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     _category = cats.isNotEmpty ? cats.first : m.sections.first;
   }
 
-  /// v3: اختيار مجموعة نشاط — يبدّل طريقة المحرك ويجهّز القسم الأول
-  void _onGroupSelected(EntryGroup g) {
+  /// v3: اختيار نشاط — يبدّل طريقة المحرك ويجهّز القسم الأول.
+  /// (null = عودة للتلقائي من اسم المنتج والقسم)
+  void _onGroupSelected(EntryGroup? g) {
     setState(() {
+      if (g == null) {
+        _groupId = null;
+        _symbolId = null;
+        _manualMethodLocked = false;
+        _switchMethod(inferSaleMethod(_nameCtrl.text, _category));
+        return;
+      }
       _groupId = g.id;
       _symbolId = null;
-      _entryStage = 1;
       _manualMethodLocked = true;
       if (_info.method.id != g.engineMethodId) {
         _switchMethod(
@@ -316,10 +319,13 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
   }
 
   /// v3: اختيار رمز منتج — يطبّق القسم والوحدات/القوالب الافتراضية
-  void _onSymbolSelected(EntrySymbol s) {
+  void _onSymbolSelected(EntrySymbol? s) {
+    if (s == null) {
+      setState(() => _symbolId = null);
+      return;
+    }
     setState(() {
       _symbolId = s.id;
-      _entryStage = 2;
       _manualMethodLocked = true;
       applyEntrySymbol(_info, s);
       if (_validCategoryFor(_info.method, s.defaultCategory)) {
@@ -430,21 +436,14 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     });
     toast(
       context,
-      r.ok ? 'تم حفظ الصنف! حدد سعره الآن في الخطوة (٣)' : r.message,
+      r.ok ? 'تم حفظ الصنف ✓' : r.message,
       error: !r.ok,
     );
     if (r.ok) {
       await _reload();
-      // ملاحظة العميل: بعد حفظ أي صنف — وجبات وغيرها — انتقال مباشر
-      // للتسعير (٣) كما بالملف؛ أسعار وحدات الوجبة المدخولة في (١)
-      // تعبّئ شاشة التسعير مسبقاً.
-      if (!mounted || !context.mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => MethodStep3View(initialStoreId: sid),
-        ),
-      );
+      // ملاحظة العميل (٢٠٢٦/١٢/٢٩): بلا أي انتقال تلقائي بعد الحفظ —
+      // يبقى التاجر في (١) يدخل أصنافه واحدًا بعد الآخر، ثم ينتقل بنفسه
+      // للكميات (٢) فالتسعير (٣) بشكل طبيعي.
     }
   }
 
@@ -477,7 +476,6 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
       if (entryGroupById(gid) == null) {
         gid = entryGroupForMethod(info.method.id)?.id ?? '';
       }
-      _entryStage = 2;
       _symbolId = symId.isEmpty ? null : symId;
       _groupId = gid.isEmpty ? null : gid;
       _category = p.category.trim().isEmpty
@@ -615,7 +613,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
           const SizedBox(height: 10),
         ],
 
-        // ============ v3: قائمة إدخال الأنشطة والرموز ============
+        // ============ v3: قائمتا الإدخال المنسدلتان (نشاط ← رمز) ============
         FlowCard(
           padding: const EdgeInsets.all(13),
           child: EntryMenu(
@@ -627,8 +625,6 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
         ),
         const SizedBox(height: 12),
 
-        // v3 المرجعي: حقول المنتج تظهر بعد اختيار رمز النشاط
-        if (_entryStage == 2) ...[
         // ============ أولاً: بيانات المنتج الأساسية ============
         FlowCard(
           padding: const EdgeInsets.all(14),
@@ -880,7 +876,7 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
                       : Text(
                           _editingId != null
                               ? 'حفظ تعديلات الصنف'
-                              : 'حفظ الصنف والانتقال للتسعير (٣)',
+                              : 'حفظ الصنف',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 13.5,
@@ -893,33 +889,6 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
           ),
         ),
         const SizedBox(height: 18),
-        ] else ...[
-          // v3: إرشاد قبل اختيار الرمز — الحقول مخفية حتى اكتمال الاختيار
-          FlowCard(
-            padding: const EdgeInsets.all(13),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.touch_app_rounded,
-                  size: 18,
-                  color: A2Z.okOf(context),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    'اختر نشاط متجرك ثم رمز المنتج أعلاه — تظهر حقول الإدخال فوراً وتُجهَّز طريقة البيع والوحدات والقسم تلقائياً.',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      height: 1.55,
-                      color: A2Z.ink3Of(context),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-        ],
 
         // ============ الأصناف المدخلة ============
         FlowCard(

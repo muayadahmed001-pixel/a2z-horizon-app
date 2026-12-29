@@ -1,7 +1,9 @@
 // ============================================================
-// A2Z HORIZON — قائمة إدخال v3 المرجعية (مجموعة نشاط ← رمز منتج)
-// التاجر يختار مجموعة النشاط (١٠ مجموعات) ثم رمز المنتج داخلها،
-// فتُجهَّز طريقة البيع والقسم والوحدات/القوالب تلقائياً كالمرجع.
+// A2Z HORIZON — قائمة إدخال v3 المرجعية (نشاط ← رمز منتج)
+// على هيئة قائمتين منسدلتين أنيقتين بنمط قائمة اختيار حساب
+// الدفع (طلب العميل)، ومطابقة لقاعدة التوحيد «٣+ خيارات =
+// قائمة منسدلة». اختيار النشاط يبدّل طريقة المحرك، واختيار
+// الرمز يجهّز القسم/الوحدات/القوالب تلقائياً كالمرجع.
 // الأيقونات Material بدل الإيموجي (مواصفة التوحيد §4).
 // ============================================================
 import 'package:flutter/material.dart';
@@ -95,104 +97,14 @@ IconData entrySymbolIcon(String id) => switch (id) {
       _ => Icons.inventory_2_rounded,
     };
 
-/// بطاقة قسم قابلة للفتح بعنوان يعرض الاختيار الحالي (كتويجات «details» بالمرجع)
-class _ExpandCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String? trailing;
-  final bool open;
-  final VoidCallback onToggle;
-  final Widget child;
-  const _ExpandCard({
-    required this.icon,
-    required this.title,
-    required this.open,
-    required this.onToggle,
-    required this.child,
-    this.trailing,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final color = A2Z.commerceOf(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: A2Z.surfaceOf(context),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: A2Z.lineOf(context)),
-      ),
-      child: Column(
-        children: [
-          InkWell(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-            onTap: onToggle,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-              child: Row(
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(icon, size: 16, color: color),
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: A2Z.inkOf(context),
-                      ),
-                    ),
-                  ),
-                  if (trailing != null) ...[
-                    Text(
-                      trailing!,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: A2Z.ink3Of(context),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                  Icon(
-                    open
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    size: 18,
-                    color: A2Z.ink3Of(context),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (open)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-              child: child,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// قائمة إدخال الأنشطة — مجموعتان من التحديد (نشاط ← رمز) كما في المرجع v3
-class EntryMenu extends StatefulWidget {
-  /// مجموعة النشاط المختارة (null = لم تُختر بعد)
+/// قائمة إدخال الأنشطة v3 — نشاط منسدل ثم رمز منتج منسدل (طلب العميل)
+class EntryMenu extends StatelessWidget {
+  /// مجموعة النشاط المختارة (null = تلقائي من الاسم/القسم)
   final EntryGroup? selectedGroup;
-  /// رمز المنتج المختار (null = لم يُختر بعد)
+  /// رمز المنتج المختار (null = بلا رمز)
   final EntrySymbol? selectedSymbol;
-  final ValueChanged<EntryGroup> onGroupSelected;
-  final ValueChanged<EntrySymbol> onSymbolSelected;
+  final ValueChanged<EntryGroup?> onGroupSelected;
+  final ValueChanged<EntrySymbol?> onSymbolSelected;
 
   const EntryMenu({
     super.key,
@@ -203,248 +115,176 @@ class EntryMenu extends StatefulWidget {
   });
 
   @override
-  State<EntryMenu> createState() => _EntryMenuState();
-}
-
-class _EntryMenuState extends State<EntryMenu> {
-  bool _groupsOpen = false;
-  bool _symbolsOpen = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _groupsOpen = widget.selectedGroup == null;
-    _symbolsOpen =
-        widget.selectedGroup != null && widget.selectedSymbol == null;
-  }
-
-  @override
-  void didUpdateWidget(EntryMenu oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // فتح قائمة الرموز عند اختيار مجموعة، وفتح المجموعات عند بدء نموذج جديد
-    if (widget.selectedGroup?.id != oldWidget.selectedGroup?.id) {
-      if (widget.selectedGroup == null) {
-        _groupsOpen = true;
-        _symbolsOpen = false;
-      } else {
-        _groupsOpen = false;
-        _symbolsOpen = widget.selectedSymbol == null;
-      }
-    }
-    if (widget.selectedSymbol?.id != oldWidget.selectedSymbol?.id &&
-        widget.selectedSymbol == null &&
-        widget.selectedGroup != null) {
-      _symbolsOpen = true;
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final g = widget.selectedGroup;
-    final s = widget.selectedSymbol;
     final color = A2Z.commerceOf(context);
+    final gid = selectedGroup?.id;
+    final sid = selectedSymbol?.id;
+    final group = selectedGroup;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _ExpandCard(
-          icon: g != null ? entryGroupIcon(g.id) : Icons.grid_view_rounded,
-          title: g != null ? g.shortTitle : 'اختر طريقة البيع',
-          trailing: g == null ? '١٠ أنشطة' : null,
-          open: _groupsOpen,
-          onToggle: () => setState(() => _groupsOpen = !_groupsOpen),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: kEntryGroups.length,
-                gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
-                  mainAxisExtent: 78,
+        // ---------- القائمة الأولى: نشاط المتجر ----------
+        DropdownButtonFormField<String>(
+          key: ValueKey('entry-group-$gid'),
+          initialValue: gid,
+          isExpanded: true,
+          borderRadius: BorderRadius.circular(14),
+          decoration: InputDecoration(
+            labelText: 'نشاط المتجر',
+            hintText: 'تلقائي — من اسم المنتج والقسم',
+            prefixIcon: Icon(
+              gid != null ? entryGroupIcon(gid) : Icons.storefront_rounded,
+              size: 19,
+              color: color,
+            ),
+            filled: true,
+            fillColor: A2Z.softBgOf(context),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          items: [
+            DropdownMenuItem(
+              value: '',
+              child: _itemRow(
+                context,
+                Icons.auto_awesome_rounded,
+                'تلقائي — من اسم المنتج والقسم',
+                'يجهّز النظام طريقة البيع أثناء الكتابة',
+              ),
+            ),
+            for (final g in kEntryGroups)
+              DropdownMenuItem(
+                value: g.id,
+                child: _itemRow(
+                  context,
+                  entryGroupIcon(g.id),
+                  g.shortTitle,
+                  g.badge,
                 ),
-                itemBuilder: (context, index) {
-                  final group = kEntryGroups[index];
-                  final active = g?.id == group.id;
-                  final border = active ? color : A2Z.lineOf(context);
-                  return Semantics(
-                    button: true,
-                    selected: active,
-                    label: group.title,
-                    hint: group.subtitle,
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(13),
-                        onTap: () => widget.onGroupSelected(group),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: active
-                                ? color.withValues(alpha: 0.07)
-                                : A2Z.surfaceOf(context),
-                            borderRadius: BorderRadius.circular(13),
-                            border: Border.all(
-                              color: border,
-                              width: active ? 1.6 : 1,
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    entryGroupIcon(group.id),
-                                    size: 17,
-                                    color: active
-                                        ? color
-                                        : A2Z.ink3Of(context),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                group.shortTitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  height: 1.2,
-                                  fontWeight: FontWeight.w600,
-                                  color: active
-                                      ? color
-                                      : A2Z.inkOf(context),
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                group.badge,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 8.5,
-                                  color: A2Z.ink3Of(context),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+              ),
+          ],
+          onChanged: (v) {
+            if (v == null) return;
+            if (v.isEmpty) {
+              onGroupSelected(null);
+              return;
+            }
+            for (final g in kEntryGroups) {
+              if (g.id == v) {
+                onGroupSelected(g);
+                return;
+              }
+            }
+          },
+        ),
+        const SizedBox(height: 10),
+
+        // ---------- القائمة الثانية: رمز المنتج ----------
+        DropdownButtonFormField<String>(
+          key: ValueKey('entry-symbol-$sid'),
+          initialValue: sid,
+          isExpanded: true,
+          borderRadius: BorderRadius.circular(14),
+          decoration: InputDecoration(
+            labelText: 'رمز المنتج',
+            hintText: group == null ? 'اختر النشاط أولاً' : 'اختر رمزاً لتجهيز الحقول',
+            prefixIcon: Icon(
+              sid != null ? entrySymbolIcon(sid) : Icons.category_rounded,
+              size: 19,
+              color: color,
+            ),
+            filled: true,
+            fillColor: A2Z.softBgOf(context),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          items: group == null
+              ? [
+                  const DropdownMenuItem(
+                    value: '',
+                    child: Text('اختر نشاط المتجر أولاً'),
+                  ),
+                ]
+              : [
+                  for (final s in group.symbols)
+                    DropdownMenuItem(
+                      value: s.id,
+                      child: _itemRow(
+                        context,
+                        entrySymbolIcon(s.id),
+                        s.label,
+                        s.defaultCategory,
                       ),
                     ),
-                  );
-                },
-              ),
-              if (g == null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'اختر نشاط متجرك ثم رمز المنتج لتظهر حقول الإدخال — أو جهّز النظام الحقول تلقائياً عند الحفظ.',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    height: 1.5,
-                    color: A2Z.ink3Of(context),
-                  ),
+                ],
+          onChanged: (v) {
+            if (v == null || group == null) return;
+            for (final s in group.symbols) {
+              if (s.id == v) {
+                onSymbolSelected(s);
+                return;
+              }
+            }
+            onSymbolSelected(null);
+          },
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'اختيار النشاط والرمز يجهّز طريقة البيع والقسم والوحدات والمقاسات تلقائياً. يمكنك تركه تلقائياً ودخول الصنف مباشرة.',
+          style: TextStyle(
+            fontSize: 10.5,
+            height: 1.5,
+            color: A2Z.ink3Of(context),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// صف عنصر منسدل: أيقونة مصبوغة + عنوان + سطر فرعي — كقائمة حساب الدفع
+  Widget _itemRow(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String subtitle,
+  ) {
+    final color = A2Z.commerceOf(context);
+    return Row(
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(9),
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, size: 16, color: color),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: A2Z.inkOf(context),
                 ),
-              ],
+              ),
+              const SizedBox(height: 1),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 9.5, color: A2Z.ink3Of(context)),
+              ),
             ],
           ),
         ),
-        if (g != null) ...[
-          const SizedBox(height: 10),
-          _ExpandCard(
-            icon: s != null ? entrySymbolIcon(s.id) : Icons.category_rounded,
-            title: s != null ? s.label : 'اختر رمز المنتج',
-            trailing: '${g.symbols.length} رمز',
-            open: _symbolsOpen,
-            onToggle: () => setState(() => _symbolsOpen = !_symbolsOpen),
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final columns = box.maxWidth >= 560 ? 4 : 3;
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: g.symbols.length,
-                  gridDelegate:
-                      SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columns,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                    mainAxisExtent: 76,
-                  ),
-                  itemBuilder: (context, index) {
-                    final sym = g.symbols[index];
-                    final active = s?.id == sym.id;
-                    return Semantics(
-                      button: true,
-                      selected: active,
-                      label: sym.label,
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(13),
-                          onTap: () => widget.onSymbolSelected(sym),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: active
-                                  ? color.withValues(alpha: 0.07)
-                                  : A2Z.surfaceOf(context),
-                              borderRadius: BorderRadius.circular(13),
-                              border: Border.all(
-                                color: active ? color : A2Z.lineOf(context),
-                                width: active ? 1.6 : 1,
-                              ),
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  entrySymbolIcon(sym.id),
-                                  size: 19,
-                                  color: active ? color : A2Z.ink3Of(context),
-                                ),
-                                const SizedBox(height: 5),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                  ),
-                                  child: Text(
-                                    sym.label,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      height: 1.25,
-                                      fontWeight: active
-                                          ? FontWeight.w700
-                                          : FontWeight.w600,
-                                      color: active
-                                          ? color
-                                          : A2Z.inkOf(context),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-        ],
       ],
     );
   }
