@@ -28,7 +28,11 @@ const Map<String, String> _kycDocTypeLabels = {
 
 class AdminKycView extends StatefulWidget {
   final VoidCallback? onBack;
-  const AdminKycView({super.key, this.onBack});
+  const AdminKycView({super.key, this.onBack, this.initialTab = 0});
+
+  /// v16.47.2 (تقرير وكلاء الاختبار ٢٠٢٦/١٢/٢٩): بطاقة «المستخدمون» في لوحة
+  /// القيادة تفتح الدليل مباشرة — 0 = طلبات التوثيق، 1 = دليل المستخدمين.
+  final int initialTab;
 
   @override
   State<AdminKycView> createState() => _AdminKycViewState();
@@ -40,7 +44,7 @@ class _AdminKycViewState extends State<AdminKycView> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 2, vsync: this, initialIndex: widget.initialTab);
   }
 
   @override

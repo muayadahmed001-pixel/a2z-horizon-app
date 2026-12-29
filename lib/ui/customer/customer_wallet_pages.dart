@@ -597,6 +597,13 @@ class _MetalsPageState extends State<MetalsPage> {
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
+                        // v16.47.2 (تقرير وكلاء الاختبار ٢٠٢٦/١٢/٢٩): الحقل كان
+                        // يقبل حروفاً على الويب/الكمبيوتر — لوحة الأرقام وحدها لا
+                        // تكفي خارج الجوال. أرقام ونقطة عشرية فقط (كنمط الجيب
+                        // وحدود الوكيل)؛ أي إدخال فاسد تبطله حراسة الأزرار أصلاً.
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
+                        ],
                         onChanged: (_) => setState(() => _showPreview = false),
                         decoration: InputDecoration(
                           labelText: _tradeMode == 'buy'

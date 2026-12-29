@@ -250,7 +250,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// معالجة 401 من الخادم: تفريغ الجلسة بدون استدعاء الخادم (تجنّب حلقة 401).
   /// حارس me == null يمنع التدخل أثناء فشل تسجيل دخول جديد (الخادم يرجع 401 عند كلمة مرور خاطئة).
-  void _handleUnauthorized() {
+  // v16.47.2 (تقرير وكلاء الاختبار ٢٠٢٦/١٢/٢٩): صارت Future — حذف التوكن
+  // كان يجري fire-and-forget قبل إعادة تحميل صفحة الويب مباشرة، فتسبقه
+  // إعادة التحميل أحياناً ويبقى التوكن في التخزين فيعود الدخول تلقائياً
+  // بعد الخروج. من يستدعيها بلا انتظار (رد 401 من ApiClient) تعمل كما كانت.
+  Future<void> _handleUnauthorized() async {
     if (me == null) return;
     me = null;
     userPockets = [];
@@ -261,10 +265,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     availablePortals = ['client'];
     vpnAcknowledged = false;
     lockPending = false; // v16.4.7: لا قفل بعد انتهاء الجلسة — نعود لشاشة الدخول
-    SharedPreferences.getInstance().then((prefs) {
-      prefs.remove(ApiConfig.tokenKey);
-      prefs.remove(ApiConfig.sessionUserIdKey);
-    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(ApiConfig.tokenKey);
+      await prefs.remove(ApiConfig.sessionUserIdKey);
+    } catch (_) {}
     notifyListeners();
   }
 
@@ -882,7 +887,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // v16.5: توكن الجلسة المُتذكّرة يبقى محفوظاً عمداً — كي يتمكن
     // المستخدم الموثق من العودة بالبصمة أو رمز الدفع بدون كلمة المرور.
     // حذفه الكامل يحدث فقط عند تسجيل الدخول بحساب آخر (forgetRemembered).
-    _handleUnauthorized();
+    // v16.47.2: ننتظر اكتمال مسح التوكن النشط قبل إعادة التحميل (كان يُسبق).
+    await _handleUnauthorized();
     // v16.9.19 (إصلاح P1 تدقيق الويب): انتقال الخروج داخل الجلسة كان يفسد طبقة
     // رسم CanvasKit — شاشة الدخول تعود بشجرة دلالية سليمة لكنها لا تُرسم
     // (إطار يتيم بدوّار). إعادة تحميل الصفحة بعد تنظيف الحالة والتوكن أعلاه

@@ -287,10 +287,11 @@ class _MethodStep1ViewState extends State<MethodStep1View> {
     _manualMethodLocked = false;
     _groupId = null;
     _symbolId = null;
-    final m = _info.method;
-    _info = ProductMethodInfo.blank(m);
-    final cats = _categoriesFor(m);
-    _category = cats.isNotEmpty ? cats.first : m.sections.first;
+    // v16.47.2 (تقرير وكلاء الاختبار ٢٠٢٦/١٢/٢٩): بعد الحفظ كانت القائمتان
+    // تعرضان «تلقائي» بينما الطريقة والقسم يحتفظان بآخر نشاط مختار — الآن
+    // يعود النموذج لحالة الدخول الجديدة تماماً (طريقة المنتج العام وقسمها)
+    // فتتطابق الحالة المرئية مع معنى «تلقائي» في القائمة الأولى.
+    _switchMethod(kSaleMethods.last);
   }
 
   /// v3: اختيار نشاط — يبدّل طريقة المحرك ويجهّز القسم الأول.

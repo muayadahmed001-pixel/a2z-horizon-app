@@ -14,6 +14,7 @@ import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import '../design/a2z_feedback.dart';
 import '../design/a2z_responsive.dart';
+import 'admin_kyc_view.dart';
 
 class AdminOverviewView extends StatefulWidget {
   final ValueChanged<int> onNavigateTab;
@@ -382,7 +383,11 @@ class _AdminOverviewViewState extends State<AdminOverviewView> {
           value: Money.fmtInt(data.usersTotal),
           sub: 'جديد اليوم: ${Money.fmtInt(data.usersNewToday)} • موثق: ${Money.fmtInt(data.kyc['VERIFIED'] ?? 0)}',
           color: A2Z.primaryOf(context),
-          onTap: () => widget.onNavigateTab(4), // Users tab
+          // v16.47.2 (تقرير وكلاء الاختبار ٢٠٢/١٢/٢٩): كانت تفتح تبويب «الإعدادات»
+          // العام — الآن تفتح دليل المستخدمين مباشرة (تبويب الدليل داخل KYC).
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AdminKycView(initialTab: 1)),
+          ),
         ),
         _buildKpiCard(
           context,
