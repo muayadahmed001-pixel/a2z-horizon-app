@@ -1377,6 +1377,22 @@ class ProductMethodInfo {
     return p.price;
   }
 
+  /// v16.47.3 (ملاحظة العميل ٣٠/١٢/٢٠٢٦): الحد الأدنى يتبع طريقة البيع —
+  /// زالت قائمة «الحد الأدنى للبيع» المنسدلة الثانية من النموذج؛ sellMode
+  /// هو مصدر الحقيقة: بالمبلغ فقط → حد بالمبلغ، بالوزن فقط → حد بالجرام،
+  /// والاثنان معاً تحسمه أول قيمة مدخلة (المبلغ ثم الجرام).
+  void syncMinMode() {
+    if (sellMode == 'unit') {
+      minMode = 'grams';
+      return;
+    }
+    if (sellMode == 'amount') {
+      minMode = 'amount';
+      return;
+    }
+    minMode = minAmount > 0 ? 'amount' : 'grams';
+  }
+
   /// معلومات الحد الأدنى للوزن (كما في getWeightMinInfo بالمرجع)
   ({String mode, int minGrams, int minAmount, int kiloPrice}) weightMinInfo(
     Product p,

@@ -148,19 +148,19 @@ class _KycQueueTabState extends State<_KycQueueTab> {
             padding: const EdgeInsets.all(16),
             children: [
               // لافتة الرقابة الإلزامية
+              // v16.47.3 (تقرير وكلاء الهاتف ٣٠/١٢): كانت بتدرج أزرق ثابت
+              // (0xFF0D47A1/0xFF1976D2) لا يتبع الوضع الليلي — مخالفة لمواصفة
+              // التوحيد (ألوان hex خارج الثيم). الآن ألوان الهوية من الثيم.
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF0D47A1), Color(0xFF1976D2)],
-                    begin: Alignment.topRight,
-                    end: Alignment.bottomLeft,
-                  ),
+                  color: A2Z.commerceSoftOf(context),
                   borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: A2Z.commerceBorderOf(context)),
                 ),
                 child: Row(
                   children: [
-                    Icon(SectionHead.iconForEmoji('🪪'), size: 26, color: A2Z.primaryOf(context)),
+                    Icon(Icons.verified_user_rounded, size: 26, color: A2Z.commerceOf(context)),
                     SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -168,12 +168,12 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                         children: [
                           Text(
                             'طلبات التوثيق (KYC) — اعتماد إداري إلزامي',
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13.5),
+                            style: TextStyle(color: A2Z.commerceDeepOf(context), fontWeight: FontWeight.w600, fontSize: 13.5),
                           ),
                           SizedBox(height: 2),
                           Text(
                             'لا توثيق ذاتياً في A2Z إطلاقاً — الاعتماد يرفع السقوف المالية ويُخطر العميل فوراً',
-                            style: TextStyle(color: Colors.white70, fontSize: 10.5),
+                            style: TextStyle(color: A2Z.ink3Of(context), fontSize: 10.5),
                           ),
                         ],
                       ),
@@ -217,12 +217,10 @@ class _KycQueueTabState extends State<_KycQueueTab> {
                               Container(
                                 width: 44,
                                 height: 44,
+                                // v16.47.3: تدرج أزرق ثابت → لون الهوية من الثيم
+                                // (يتبع الوضع الليلي — تقرير وكلاء الهاتف ٣٠/١٢)
                                 decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [Color(0xFF1976D2), Color(0xFF0D47A1)],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
+                                  color: A2Z.commerceOf(context),
                                   borderRadius: BorderRadius.circular(12),
                                   boxShadow: A2ZShadow.card(context),
                                 ),

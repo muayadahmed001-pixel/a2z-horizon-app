@@ -546,25 +546,6 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
     return (mode: 'amount', minGrams: grams, minAmount: amt, kiloPrice: kilo);
   }
 
-  void _setMinMode(String mode) {
-    final cur = _weightMin();
-    setState(() {
-      info.minMode = mode;
-      if (mode == 'grams') {
-        info.minGrams = cur.minGrams > 0 ? cur.minGrams : 250;
-        final kilo = cur.kiloPrice;
-        info.minAmount = (info.minGrams * kilo / 1000).round();
-        _minGramsCtrl.text = '${info.minGrams}';
-      } else {
-        info.minAmount = cur.minAmount > 0 ? cur.minAmount : 100000;
-        info.minGrams = info.minAmount > 0
-            ? (info.minAmount * 1000 / cur.kiloPrice).round()
-            : 0;
-        _minAmtCtrl.text = Money.fmt(info.minAmount);
-      }
-    });
-  }
-
   int _liveBaseOrMinOption() {
     final base = _money(_baseCtrl);
     if (base > 0) return base;
@@ -729,20 +710,28 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
       }
     }
     if (method.isWeight) {
-      if (info.minMode == 'grams') {
-        info.minGrams =
-            int.tryParse(_minGramsCtrl.text.trim()) ?? info.minGrams;
-        if (info.minGrams < 0) info.minGrams = 0;
-        final kilo = _liveKiloPrice();
+      final g = int.tryParse(_minGramsCtrl.text.trim()) ?? info.minGrams;
+      info.minGrams = g < 0 ? 0 : g;
+      info.minAmount = _money(_minAmtCtrl);
+      if (info.sellMode == 'both') {
+        // v16.47.3: في وضع «الاثنان معاً» الحقلان مستقلان — يُشتق الفارغ
+        // فقط من المدخل؛ لا يُطمس ما أدخله التاجر في الحقل الآخر.
+        if (info.minAmount <= 0 && info.minGrams > 0) {
+          info.minAmount = (info.minGrams * _liveKiloPrice() / 1000).round();
+        } else if (info.minGrams <= 0 && info.minAmount > 0) {
+          info.minGrams = (info.minAmount * 1000 / _liveKiloPrice()).round();
+        }
+      } else if (info.minMode == 'grams') {
         info.minAmount = info.minGrams > 0
-            ? (info.minGrams * kilo / 1000).round()
+            ? (info.minGrams * _liveKiloPrice() / 1000).round()
             : 0;
       } else {
-        info.minAmount = _money(_minAmtCtrl);
         info.minGrams = info.minAmount > 0
             ? (info.minAmount * 1000 / _liveKiloPrice()).round()
             : 0;
       }
+      // v16.47.3: الحد الأدنى يتبع طريقة البيع عند الحفظ أيضاً.
+      info.syncMinMode();
     }
     final price4 = _money(_p4Ctrl);
     info.price4 = price4;
@@ -1254,7 +1243,7 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
               children: [
                 Expanded(
                   child: Text(
-                    'الحد الأدنى للبيع (إعداد واحد يفعّل الطريقتين)',
+                    'الحد الأدنى للبيع',
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
@@ -1274,7 +1263,10 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                     border: Border.all(color: borderOrange),
                   ),
                   child: Text(
-                    'بالمبلغ أو بالجرام',
+                    // v16.47.3: الشارة تعكس طريقة البيع المختارة في (١)
+                    info.sellMode == 'both'
+                        ? 'بالوزن وبالمبلغ'
+                        : (info.sellMode == 'unit' ? 'بالوزن' : 'بالمبلغ'),
                     style: TextStyle(
                       fontSize: 9.5,
                       fontWeight: FontWeight.w600,
@@ -1285,52 +1277,57 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
               ],
             ),
             const SizedBox(height: 9),
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: A2Z.surfaceOf(context),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: borderOrange),
-              ),
-              child: Row(
+            const SizedBox(height: 9),
+            // v16.47.3 (ملاحظة العميل ٣٠/١٢/٢٠٢٦): الحقول تتبع «طريقة
+            // البيع للزبون» المختارة في (١) — بالمبلغ فقط: حقل المبلغ،
+            // بالوزن فقط: حقل الجرام، والاثنان معاً: الحقلان معاً.
+            // زال مبدّل «تحديد بالمبلغ/تحديد بالجرام» (كان يكرر الاختيار).
+            if (info.sellMode == 'both')
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
-                    child: _minModeBtn(
-                      label: 'تحديد بالمبلغ (ر.ي)',
-                      selected: info.minMode != 'grams',
-                      onTap: () => _setMinMode('amount'),
-                    ),
-                  ),
-                  Expanded(
-                    child: _minModeBtn(
-                      label: 'تحديد بالجرام (جم)',
-                      selected: info.minMode == 'grams',
-                      onTap: () => _setMinMode('grams'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 9),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        info.minMode == 'grams'
-                            ? 'الحد الأدنى بالجرام (جم)'
-                            : 'الحد الأدنى بالمبلغ (ر.ي)',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: midOrange,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'الحد الأدنى بالمبلغ (ر.ي)',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: midOrange,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      if (info.minMode == 'grams')
+                        const SizedBox(height: 4),
+                        _numField(
+                          controller: _minAmtCtrl,
+                          textAlign: TextAlign.center,
+                          fillColor: A2Z.surfaceOf(context),
+                          borderColor: borderOrange,
+                          onChanged: (v) {
+                            setState(() {
+                              info.minAmount = _money(_minAmtCtrl);
+                              info.syncMinMode();
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'الحد الأدنى بالجرام (جم)',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: midOrange,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
                         _numField(
                           controller: _minGramsCtrl,
                           textAlign: TextAlign.center,
@@ -1339,111 +1336,123 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
                           allowDecimal: false,
                           onChanged: (v) {
                             setState(() {
-                              info.minMode = 'grams';
                               info.minGrams = int.tryParse(v.trim()) ?? 0;
                               if (info.minGrams < 0) info.minGrams = 0;
+                              info.syncMinMode();
                             });
                           },
-                        )
-                      else
-                        _numField(
-                          controller: _minAmtCtrl,
-                          textAlign: TextAlign.center,
-                          fillColor: A2Z.surfaceOf(context),
-                          borderColor: borderOrange,
-                          onChanged: (v) {
-                            setState(() {
-                              info.minMode = 'amount';
-                            });
-                          },
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: A2Z.surfaceOf(context),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: borderOrange),
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          info.minMode == 'grams'
-                              ? 'المقابل تلقائياً بالمبلغ'
-                              : 'المقابل تلقائياً بالجرام',
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            color: A2Z.ink3Of(context),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          info.minMode == 'grams'
-                              ? (wMin.minAmount > 0
-                                    ? '${Money.fmt(wMin.minAmount)} ر.ي'
-                                    : 'بدون حد أدنى')
-                              : (wMin.minGrams > 0
-                                    ? formatWeightLabel(wMin.minGrams)
-                                    : 'بدون حد أدنى'),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: orange,
-                          ),
                         ),
                       ],
                     ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              )
+            else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          info.sellMode == 'unit'
+                              ? 'الحد الأدنى بالجرام (جم)'
+                              : 'الحد الأدنى بالمبلغ (ر.ي)',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: midOrange,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        if (info.sellMode == 'unit')
+                          _numField(
+                            controller: _minGramsCtrl,
+                            textAlign: TextAlign.center,
+                            fillColor: A2Z.surfaceOf(context),
+                            borderColor: borderOrange,
+                            allowDecimal: false,
+                            onChanged: (v) {
+                              setState(() {
+                                info.minGrams = int.tryParse(v.trim()) ?? 0;
+                                if (info.minGrams < 0) info.minGrams = 0;
+                                info.syncMinMode();
+                              });
+                            },
+                          )
+                        else
+                          _numField(
+                            controller: _minAmtCtrl,
+                            textAlign: TextAlign.center,
+                            fillColor: A2Z.surfaceOf(context),
+                            borderColor: borderOrange,
+                            onChanged: (v) {
+                              setState(() {
+                                info.minAmount = _money(_minAmtCtrl);
+                                info.syncMinMode();
+                              });
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: A2Z.surfaceOf(context),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: borderOrange),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            info.sellMode == 'unit'
+                                ? 'المقابل تلقائياً بالمبلغ'
+                                : 'المقابل تلقائياً بالجرام',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              color: A2Z.ink3Of(context),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            info.sellMode == 'unit'
+                                ? (wMin.minAmount > 0
+                                      ? '${Money.fmt(wMin.minAmount)} ر.ي'
+                                      : 'بدون حد أدنى')
+                                : (wMin.minGrams > 0
+                                      ? formatWeightLabel(wMin.minGrams)
+                                      : 'بدون حد أدنى'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: orange,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             const SizedBox(height: 8),
             Text(
-              'يُفعَّل تلقائياً للعميل خيارا المبلغ والجرامات معاً بنفس الحد الأدنى: كلما زاد أو أنقص العميل الجرامات يتحدث المبلغ فوراً، والعكس صحيح.',
+              info.sellMode == 'both'
+                  ? 'يُفعَّل تلقائياً للعميل خيارا المبلغ والجرامات معاً: كلما زاد أو أنقص العميل الجرامات يتحدث المبلغ فوراً، والعكس صحيح.'
+                  : 'يتبع هذا الحد طريقة البيع المختارة في نموذج الإدخال (١) — بالمبلغ فقط أو بالوزن فقط.',
               style: TextStyle(fontSize: 10.5, height: 1.5, color: midOrange),
             ),
           ],
         ),
       ),
     ];
-  }
-
-  Widget _minModeBtn({
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(9),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? A2Z.commerceOf(context) : Colors.transparent,
-          borderRadius: BorderRadius.circular(9),
-          boxShadow: selected ? A2ZShadow.card(context) : null,
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: selected
-                ? A2Z.onCommerceOf(context)
-                : A2Z.inkSoftOf(context),
-          ),
-        ),
-      ),
-    );
   }
 
   // ---------- حقول الوحدات المتعددة ----------

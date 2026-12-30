@@ -482,7 +482,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // + مسح الاسترجاع الآلي REVERSE والأكواد المنتهية
     unawaited(_walletExtraInit());
 
-    demoAccounts = await Seed.run(Db.instance);
+    // v16.47.3 (تقرير وكلاء الهاتف ٣٠/١٢): مهلة قصوى لسلسلة الإقلاع كلها —
+    // تحت اختناق موارد البيئة (تحميلات متوازية) كان البذر المحلي يعلق
+    // أحياناً فيعلّق معه شاشة «جارٍ تهيئة الخزائن…» للأبد. الآن: مهلة ٢٥
+    // ثانية للبذر، وأي استثناء في السلسلة يُبتلع، وseeding تُطفأ في finally
+    // دائماً — التطبيق يعمل بخادم حي حتى لو تعثر المسار المحلي.
+    try {
+    demoAccounts = await Seed.run(Db.instance).timeout(
+      const Duration(seconds: 25),
+      onTimeout: () => const [],
+    );
     if (!_seedCompleter.isCompleted) _seedCompleter.complete();
 
     // P0 مطابقة الأمانة: يجعل رصيد بنوك الأمانة مطابقاً تماماً للمستحقات لكل
@@ -559,11 +568,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         if (await AppLock.shouldLockOnLaunch) lockPending = true;
       } catch (_) {}
     }
+    } catch (e) {
+      debugPrint('bootstrap failed: $e');
+    } finally {
     seeding = false;
     notifyListeners();
     // v16.4.7: تشغيل الاستطلاع الدوري بعد جاهزية الجلسة — يزامن الأرصدة
     // والإشعارات والطلبات تلقائياً (اعتماد الوكيل لطلب التغذية مثلاً)
     _startAutoPoll();
+    }
   }
 
   /// إصلاح زر الثيم: تبديل حقيقي محفوظ — يطبق عبر themeMode في MaterialApp

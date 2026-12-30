@@ -216,6 +216,27 @@ void main() {
   });
 
   group('v3 — خيارات التجهيز حسب الصنف ودوال ربع الكيلو', () {
+    test('v16.47.3 — الحد الأدنى يتبع طريقة البيع (بلا قائمة منسدلة ثانية)', () {
+      final w = ProductMethodInfo.blank(saleMethodById('weight_price'));
+      // بالمبلغ فقط → الحد الأدنى بالمبلغ
+      w.sellMode = 'amount';
+      w.syncMinMode();
+      expect(w.minMode, 'amount');
+      // بالوزن فقط → الحد الأدنى بالجرام
+      w.sellMode = 'unit';
+      w.syncMinMode();
+      expect(w.minMode, 'grams');
+      // الاثنان معاً: أول قيمة مدخلة تحسم (المبلغ أولاً ثم الجرام)
+      w.sellMode = 'both';
+      w.minAmount = 0;
+      w.minGrams = 500;
+      w.syncMinMode();
+      expect(w.minMode, 'grams');
+      w.minAmount = 90000;
+      w.syncMinMode();
+      expect(w.minMode, 'amount');
+    });
+
     test('دجاجة تفتح خيارات الدواجن المتخصصة', () {
       final weight = saleMethodById('weight_price');
       final chicken = getProductSpecificPrepOptions('دجاجة كاملة', weight);

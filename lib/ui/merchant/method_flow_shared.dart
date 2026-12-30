@@ -575,91 +575,18 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
     return [
       _sellModeDropdown(context, color),
       const SizedBox(height: 10),
-      // دورة 25: الحد الأدنى كان شرائح اثنتين — قائمة منسدلة واحدة.
-      DropdownButtonFormField<String>(
-        key: ValueKey('weight-minmode-${info.minMode}'),
-        initialValue: info.minMode,
-        isExpanded: true,
-        borderRadius: BorderRadius.circular(14),
-        decoration: InputDecoration(
-          labelText: 'الحد الأدنى للبيع',
-          prefixIcon: const Icon(Icons.rule_rounded, size: 18),
-          filled: true,
-          fillColor: A2Z.softBgOf(context),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-        ),
-        items: const [
-          DropdownMenuItem(
-            value: 'amount',
-            child: Row(children: [
-              Icon(Icons.payments_rounded, size: 17),
-              SizedBox(width: 8),
-              Expanded(child: Text('بالمبلغ (ر.ي)')),
-            ]),
-          ),
-          DropdownMenuItem(
-            value: 'grams',
-            child: Row(children: [
-              Icon(Icons.scale_rounded, size: 17),
-              SizedBox(width: 8),
-              Expanded(child: Text('بالوزن (جرام)')),
-            ]),
-          ),
-        ],
-        onChanged: (v) {
-          if (v == null) return;
-          info.minMode = v;
-          _notify();
-        },
-      ),
-      const SizedBox(height: 8),
-      if (info.minMode == 'amount') ...[
-        TextFormField(
-          controller: _minAmountCtrl,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
-          decoration: methodInputDecoration(
-            context,
-            label: 'أقل مبلغ للبيع (ر.ي)',
-            hint: 'مثال: 1000',
-            suffixText: 'ر.ي',
-          ),
-          onChanged: (v) {
-            final parsed = Money.parseCur(v);
-            info.minAmount = parsed < 0 ? 0 : parsed;
-            widget.onChanged();
-            setState(() {});
-          },
-        ),
-        const SizedBox(height: 6),
-        Text(
-          info.minAmount > 0
-              ? 'لن يتمكن الزبون من الشراء بأقل من هذا المبلغ — يُحوَّل تلقائياً إلى وزن في الخطوة ٣'
-              : 'بدون حد أدنى',
-          style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
-        ),
-      ] else ...[
-        TextFormField(
-          controller: _minGramsCtrl,
-          keyboardType: TextInputType.number,
-          style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
-          decoration: methodInputDecoration(
-            context,
-            label: 'أقل وزن للبيع (جرام)',
-            hint: 'مثال: 250',
-            suffixText: 'جم',
-          ),
-          onChanged: (v) {
-            info.minGrams = int.tryParse(v.trim()) ?? 0;
-            widget.onChanged();
-            setState(() {});
-          },
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'الحد الأدنى بالوزن — يُحوَّل تلقائياً إلى مبلغ عند التسعير',
-          style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
-        ),
+      // v16.47.3 (ملاحظة العميل ٣٠/١٢/٢٠٢٦): الحقول تتبع «طريقة البيع
+      // للزبون» مباشرة — بالمبلغ فقط: حقل مبلغ · بالوزن فقط: حقل جرام ·
+      // الاثنان معاً: الحقلان معاً. زالت قائمة «الحد الأدنى للبيع» المنسدلة
+      // الثانية (كانت تكرر الاختيار بلا معنى).
+      if (info.sellMode == 'unit')
+        _minGramsField(context)
+      else if (info.sellMode == 'amount')
+        _minAmountField(context)
+      else ...[
+        _minAmountField(context),
+        const SizedBox(height: 8),
+        _minGramsField(context),
       ],
       const SizedBox(height: 10),
       _miniTitle(context, 'وحدات البيع المعروضة (اختر ما يظهر للزبون)'),
@@ -1294,6 +1221,74 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
     _notify();
   }
 
+  /// v16.47.3: حقل الحد الأدنى بالمبلغ — يتبع طريقة البيع ويزامن المحرك.
+  Widget _minAmountField(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextFormField(
+          key: const ValueKey('weight-min-amount'),
+          controller: _minAmountCtrl,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
+          decoration: methodInputDecoration(
+            context,
+            label: 'أقل مبلغ للبيع (ر.ي)',
+            hint: 'مثال: 1000',
+            suffixText: 'ر.ي',
+          ),
+          onChanged: (v) {
+            final parsed = Money.parseCur(v);
+            info.minAmount = parsed < 0 ? 0 : parsed;
+            info.syncMinMode();
+            widget.onChanged();
+            setState(() {});
+          },
+        ),
+        const SizedBox(height: 6),
+        Text(
+          info.minAmount > 0
+              ? 'لن يتمكن الزبون من الشراء بأقل من هذا المبلغ — يُحوَّل تلقائياً إلى وزن في الخطوة ٣'
+              : 'بدون حد أدنى',
+          style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
+        ),
+      ],
+    );
+  }
+
+  /// v16.47.3: حقل الحد الأدنى بالجرام — يتبع طريقة البيع ويزامن المحرك.
+  Widget _minGramsField(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextFormField(
+          key: const ValueKey('weight-min-grams'),
+          controller: _minGramsCtrl,
+          keyboardType: TextInputType.number,
+          style: TextStyle(fontSize: 13, color: A2Z.inkOf(context)),
+          decoration: methodInputDecoration(
+            context,
+            label: 'أقل وزن للبيع (جرام)',
+            hint: 'مثال: 250',
+            suffixText: 'جم',
+          ),
+          onChanged: (v) {
+            info.minGrams = int.tryParse(v.trim()) ?? 0;
+            if (info.minGrams < 0) info.minGrams = 0;
+            info.syncMinMode();
+            widget.onChanged();
+            setState(() {});
+          },
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'الحد الأدنى بالوزن — يُحوَّل تلقائياً إلى مبلغ عند التسعير',
+          style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
+        ),
+      ],
+    );
+  }
+
   /// طريقة البيع للزبون (بالوحدة/بالمبلغ/الاثنان) — دورة 25: كانت شرائح
   /// ثلاثة في الطريقتين (الكيلو والمقاسة) — صارت قائمة منسدلة واحدة.
   Widget _sellModeDropdown(BuildContext context, Color color) {
@@ -1326,6 +1321,8 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
       onChanged: (v) {
         if (v == null) return;
         info.sellMode = v;
+        // v16.47.3: الحد الأدنى يتبع طريقة البيع — لا قائمة منسدلة ثانية.
+        info.syncMinMode();
         _notify();
       },
     );
