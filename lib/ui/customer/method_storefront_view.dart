@@ -2120,67 +2120,25 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
     final app = context.read<AppState>();
     if (msg.contains('MERCHANT_DELIVERY_LOCK:') ||
         msg.contains('SELF_SHOPPING_LOCK:')) {
-      final isSelf = msg.contains('SELF_SHOPPING_LOCK:');
-      final clean = msg
-          .replaceAll(
-            RegExp(r'^.*?(MERCHANT_DELIVERY_LOCK:|SELF_SHOPPING_LOCK:)'),
-            '',
-          )
-          .trim();
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(
-            isSelf ? 'السلة مقيدة بالتسوق الذاتي' : 'متجر مختلف في السلة',
-          ),
-          content: Text(
-            clean.isNotEmpty
-                ? clean
-                : 'تحتوي سلتك على أصناف من متجر آخر. اختر التبديل لمكاتب توصيل المنصة للجمع بين عدة متاجر، أو أفرغ السلة السابقة.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء'),
-            ),
-            OutlinedButton(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                if (app.me == null) return;
-                await app.orders.clearCart(app.me!.id);
-                if (!mounted) return;
-                setState(() => _adding = true);
-                await _performAdd(
-                  cartQty: cartQty,
-                  note: note,
-                  variantId: variantId,
-                  unitPrice: unitPrice,
-                  stockUnits: stockUnits,
-                  optionsJson: optionsJson,
-                );
-              },
-              child: const Text('إفراغ السلة وإضافة الصنف'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                app.setShoppingMode('PLATFORM_DELIVERY');
-                if (!mounted) return;
-                setState(() => _adding = true);
-                await _performAdd(
-                  cartQty: cartQty,
-                  note: note,
-                  variantId: variantId,
-                  unitPrice: unitPrice,
-                  stockUnits: stockUnits,
-                  optionsJson: optionsJson,
-                  overrideMode: 'PLATFORM_DELIVERY',
-                );
-              },
-              child: const Text('التبديل لمكاتب توصيل المنصة'),
-            ),
-          ],
-        ),
+      // v16.47.4 (قرار العميل ٠١/٠١): سلة موحدة تلقائياً — بلا حوار تفريغ.
+      // منتج من متجر مختلف يحوّل التسليم تلقائياً إلى «مكاتب توصيل المنصة»
+      // (الوضع الذي يدعم الجمع أصلاً) ويُضاف مباشرة، مع رسالة توضح السبب.
+      // السلة لا تُفرغ أبداً.
+      app.setShoppingMode('PLATFORM_DELIVERY');
+      if (!mounted) return;
+      setState(() => _adding = true);
+      A2ZToast.info(
+        context,
+        'جمعنا منتجات المتاجر المختلفة في سلتك عبر مكاتب توصيل المنصة',
+      );
+      await _performAdd(
+        cartQty: cartQty,
+        note: note,
+        variantId: variantId,
+        unitPrice: unitPrice,
+        stockUnits: stockUnits,
+        optionsJson: optionsJson,
+        overrideMode: 'PLATFORM_DELIVERY',
       );
       return;
     }

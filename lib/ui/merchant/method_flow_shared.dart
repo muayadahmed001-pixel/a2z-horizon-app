@@ -1297,7 +1297,9 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
     final labels = {
       'unit': '$unitWord فقط',
       'amount': 'بالمبلغ فقط',
-      'both': '$unitWord أو بالمبلغ',
+      // v16.47.4 (طلب العميل ٠١/٠١): «بالوزن وبالمبلغ» — الواو أصح من «أو»
+      // لأن الطريقتين تُتاحان معاً للزبون.
+      'both': '$unitWord وبالمبلغ',
     };
     return DropdownButtonFormField<String>(
       key: ValueKey('sellmode-${info.sellMode}'),

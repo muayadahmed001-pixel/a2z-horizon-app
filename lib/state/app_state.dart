@@ -26,6 +26,7 @@ import '../data/repos.dart';
 import '../data/seed.dart';
 import '../data/engine_finance.dart';
 import '../data/engine_wallet_extra.dart';
+import '../data/server_catalog_sync.dart';
 import '../core/device_guard.dart';
 import '../core/rate_limiter.dart';
 import '../core/remote_config.dart';
@@ -319,6 +320,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             list.add({
               'role': role,
               'merchantName': (r['merchantName'] ?? '').toString(),
+              // v16.47.4: محفظة الفرع — تربط الدور بمتجره في مزامنة مكان العمل.
+              'walletId': (r['walletId'] ?? '').toString(),
             });
           }
         }
@@ -1052,10 +1055,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     required String roleType,
   }) async {
     final d = await Db.instance();
+    // v16.47.4: القيد الفريد في الجدول هو (storeId, userId) لا الدور — الفحص
+    // القديم كان يشمل roleType فيشرِب إدراجاً ثانياً لصف قائم بدور مختلف
+    // فينفجر خطأ 2067 في كل refresh. الموجود يُصحَّح دوره، والغائب يُدرج.
     final exists = await d.query(
       'merchant_roles',
-      where: 'storeId = ? AND userId = ? AND roleType = ?',
-      whereArgs: [storeId, userId, roleType],
+      where: 'storeId = ? AND userId = ?',
+      whereArgs: [storeId, userId],
       limit: 1,
     );
     if (exists.isEmpty) {
@@ -1068,6 +1074,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         'canWalletWithdraw': 0,
         'canSettlement': 0,
       });
+    } else if (exists.first['roleType'] != roleType) {
+      await d.update(
+        'merchant_roles',
+        {'roleType': roleType},
+        where: 'storeId = ? AND userId = ?',
+        whereArgs: [storeId, userId],
+      );
     }
   }
 
@@ -1815,6 +1828,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       await fetchPockets();
       // إصلاح P0: جلب متاجر التاجر من الخادم قبل بناء البوابات والشاشات
       await _syncMerchantStoresFromApi();
+      // v16.47.4 (بلاغ العميل ٠١/٠١ — واجهة الكاشير بلا متجر ولا منتجات):
+      // مزامنة مكان عمل الموظف كاملاً — متاجر الأدوار (الكاشير خاصة) بأدوارها
+      // الفعلية وكتالوج منتجاتها المنشورة — قبل بناء بوابة POS.
+      await ServerCatalogSync.syncWorkplace(
+        WorkplaceSyncContext(
+          userId: me!.id,
+          serverOnline: serverOnline,
+          merchantRoles: apiMerchantRoles,
+        ),
+      );
 
       // إصلاح P0 «إشعار بطلب وبوابة التاجر فارغة»: سحب طلبات الخادم إلى محرك
       // الجهاز — الإشعارات كانت تتزامن من /notify/my لكن الطلبات نفسها لم

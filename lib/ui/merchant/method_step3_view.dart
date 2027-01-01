@@ -12,6 +12,8 @@
 //      - بالمتر/باللتر/القطعة: أسعار الوحدات ومعامل المخزون.
 //  • زر «حفظ التسعير وتفعيل البيع» مع نفس شروط ورسائل المرجع.
 // ============================================================
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -20,6 +22,7 @@ import '../../core/format.dart';
 import '../../core/sale_methods.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
+import '../../data/server_product_publish.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import 'method_flow_shared.dart';
@@ -764,6 +767,21 @@ class _MethodPriceCardState extends State<_MethodPriceCard> {
       return;
     }
     toast(context, 'تم حفظ التسعير ومستويات الأسعار');
+    // v16.47.4: تحديث عدادات البوابة (مسعّر/بانتظار السعر) فور النجاح.
+    app.bump();
+    // v16.47.4: النشر إلى الخادم بعد اكتمال التسعير — يصل المنتج إلى السوق
+    // وبوابة الكاشير على بقية الأجهزة. الحفظ المحلي مصدر الحقيقة، وإذا رفض
+    // الخادم النشر صراحة (مثل طرق بيع لا يدعمها محرك التسعير البعيد بعد)
+    // يظهر سبب الرفض للتاجر بدل فشل صامت.
+    final storeId = widget.storeId;
+    unawaited(
+      ServerProductPublish.publishIfOnline(
+              localStoreId: storeId, productId: p.id)
+          .then((reason) {
+        if (reason == null || !mounted) return;
+        toast(context, 'المنتج محفوظ محلياً ولم يُنشر للسوق: $reason');
+      }),
+    );
     await widget.onSaved();
   }
 

@@ -114,7 +114,13 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
       qtyUnits: qty,
     );
     if (!mounted) return;
-    if (!r.ok) toast(context, r.message, error: true);
+    if (!r.ok) {
+      toast(context, r.message, error: true);
+    } else {
+      // v16.47.4 (ملاحظة وكلاء الموجة الأولى): نجاح الحفظ يبث التحديث حتى
+      // تعيش عدادات البوابة (١-٢-٣) فور العودة — لا تظل قديمة حتى حدث آخر.
+      app.bump();
+    }
     await _load();
   }
 
@@ -127,7 +133,11 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
       qtyUnits: qty,
     );
     if (!mounted) return;
-    if (!r.ok) toast(context, r.message, error: true);
+    if (!r.ok) {
+      toast(context, r.message, error: true);
+    } else {
+      app.bump();
+    }
     await _load();
   }
 
@@ -151,6 +161,7 @@ class _MethodStep2ViewState extends State<MethodStep2View> {
     );
     if (!mounted) return;
     toast(context, r.message, error: !r.ok);
+    if (r.ok) app.bump();
     await _load();
   }
 

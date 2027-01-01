@@ -1227,10 +1227,16 @@ class _MerchantHomeState extends State<_MerchantHome> {
                           child: _buildGoldBtn(
                             icon: Icons.campaign_rounded,
                             label: 'الإعلانات',
+                            // v16.47.4 (بلاغ العميل ٠١/٠١ — الإعلانات لا تعمل):
+                            // كان يفتح بلا متجر فتظهر «لا يوجد متجر محدد» دائماً.
+                            // المتجر النشط نفسه المستخدم لزر المبيعات المجاور.
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => const MerchantAdsPointsView(),
+                                builder: (_) => MerchantAdsPointsView(
+                                  storeId: activeStore?.id,
+                                  storeName: activeStore?.name ?? '',
+                                ),
                               ),
                             ),
                           ),

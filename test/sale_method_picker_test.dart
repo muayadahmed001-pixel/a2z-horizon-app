@@ -35,7 +35,8 @@ void main() {
       expect(find.text(method.shortName), findsOneWidget);
     }
 
-    final weightMethod = find.text('بالكيلو أو السعر');
+    // v16.47.4: طلب العميل — «بالكيلو وبالسعر» بالواو لا بالفاء
+    final weightMethod = find.text('بالكيلو وبالسعر');
     await tester.ensureVisible(weightMethod);
     await tester.tap(weightMethod);
     await tester.pumpAndSettle();

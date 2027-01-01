@@ -166,12 +166,15 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                 priceYer: priceYer,
               );
               if (!ctx.mounted) return;
-              Navigator.pop(ctx);
-              toast(context, res.message, error: !res.ok);
-              if (res.ok) {
-                setState(_reload);
-                app.bump();
+              // v16.47.4: فشل الشراء يبقي الحوار مفتوحاً — التاجر يعدّل ويعيد.
+              if (!res.ok) {
+                toast(ctx, res.message, error: true);
+                return;
               }
+              Navigator.pop(ctx);
+              toast(context, res.message);
+              setState(_reload);
+              app.bump();
             },
             child: const Text('شراء الآن', style: TextStyle(fontWeight: FontWeight.w600)),
           ),
@@ -531,12 +534,17 @@ class _MerchantAdsPointsViewState extends State<MerchantAdsPointsView> {
                       );
 
                       if (!ctx.mounted) return;
-                      Navigator.pop(ctx);
-                      toast(context, res.message, error: !res.ok);
-                      if (res.ok) {
-                        setState(_reload);
-                        app.bump();
+                      // v16.47.4 (ملاحظة وكلاء الموجة الأولى): الفشل (رصيد غير
+                      // كافٍ مثلاً) لا يغلق النموذج — يبقى نصّ الإعلان كاملاً
+                      // أمام التاجر يصلحه أو يشتري نقاطاً ثم يعيد الإطلاق.
+                      if (!res.ok) {
+                        toast(ctx, res.message, error: true);
+                        return;
                       }
+                      Navigator.pop(ctx);
+                      toast(context, res.message);
+                      setState(_reload);
+                      app.bump();
                     },
                     icon: const Icon(Icons.rocket_launch_rounded),
                     label: const Text('إطلاق الإعلان الآن ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),

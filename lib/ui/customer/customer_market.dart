@@ -525,45 +525,17 @@ class _MarketScreenState extends State<MarketScreen> {
       final msg = e.toString();
       if (msg.contains('MERCHANT_DELIVERY_LOCK:') ||
           msg.contains('SELF_SHOPPING_LOCK:')) {
-        final clean = msg
-            .replaceAll(
-              RegExp(r'^.*?(MERCHANT_DELIVERY_LOCK:|SELF_SHOPPING_LOCK:)'),
-              '',
-            )
-            .trim();
-        await showDialog<void>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('متجر مختلف في السلة'),
-            content: Text(
-              clean.isNotEmpty
-                  ? clean
-                  : 'لا يمكن جمع منتجات من متاجر مختلفة في وضع التوصيل الفردي أو التسوق الذاتي. يمكنك التبديل لمكاتب توصيل المنصة أو إفراغ السلة.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('إلغاء'),
-              ),
-              OutlinedButton(
-                onPressed: () async {
-                  Navigator.pop(ctx);
-                  await app.orders.clearCart(app.me!.id);
-                  if (!mounted) return;
-                  await _addToCart(p);
-                },
-                child: const Text('إفراغ السلة والإضافة'),
-              ),
-              ElevatedButton(
-                onPressed: () async {
-                  Navigator.pop(ctx);
-                  app.setShoppingMode('PLATFORM_DELIVERY');
-                  await _addToCart(p);
-                },
-                child: const Text('مكاتب توصيل المنصة'),
-              ),
-            ],
-          ),
+        // v16.47.4 (قرار العميل ٠١/٠١): سلة موحدة تلقائياً — بلا حوار تفريغ.
+        // منتج من متجر مختلف يحوّل التسليم تلقائياً إلى «مكاتب توصيل المنصة»
+        // (الوضع الذي يدعم الجمع أصلاً) ويُضاف مباشرة مع رسالة توضح السبب.
+        // السلة لا تُفرغ أبداً — كان العميل يشعر أنه لا يمكن إضافة أكثر من
+        // منتج لأن السوق يخلط متاجر متعددة.
+        app.setShoppingMode('PLATFORM_DELIVERY');
+        await _addToCart(p);
+        if (!mounted) return;
+        A2ZToast.info(
+          context,
+          'جمعنا منتجات المتاجر المختلفة في سلتك عبر مكاتب توصيل المنصة',
         );
         return;
       }

@@ -164,45 +164,14 @@ class _CustomerFavoritesPageState extends State<CustomerFavoritesPage> {
       if (!mounted) return;
       final msg = e.toString();
       if (msg.contains('MERCHANT_DELIVERY_LOCK:') || msg.contains('SELF_SHOPPING_LOCK:')) {
-        final clean = msg
-            .replaceAll(
-              RegExp(r'^.*?(MERCHANT_DELIVERY_LOCK:|SELF_SHOPPING_LOCK:)'),
-              '',
-            )
-            .trim();
-        await showDialog<void>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('متجر مختلف في السلة'),
-            content: Text(
-              clean.isNotEmpty
-                  ? clean
-                  : 'لا يمكن جمع منتجات من متاجر مختلفة في وضع التوصيل الفردي أو التسوق الذاتي. يمكنك التبديل لمكاتب توصيل المنصة أو إفراغ السلة.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('إلغاء'),
-              ),
-              OutlinedButton(
-                onPressed: () async {
-                  Navigator.pop(ctx);
-                  await app.orders.clearCart(app.me!.id);
-                  if (!mounted) return;
-                  await _addToCart(p, app);
-                },
-                child: const Text('إفراغ السلة والإضافة'),
-              ),
-              ElevatedButton(
-                onPressed: () async {
-                  Navigator.pop(ctx);
-                  app.setShoppingMode('PLATFORM_DELIVERY');
-                  await _addToCart(p, app);
-                },
-                child: const Text('مكاتب توصيل المنصة'),
-              ),
-            ],
-          ),
+        // v16.47.4 (قرار العميل ٠١/٠١): سلة موحدة تلقائياً — بلا حوار تفريغ؛
+        // التحويل التلقائي لمكاتب توصيل المنصة والإضافة مباشرة.
+        app.setShoppingMode('PLATFORM_DELIVERY');
+        await _addToCart(p, app);
+        if (!mounted) return;
+        A2ZToast.info(
+          context,
+          'جمعنا منتجات المتاجر المختلفة في سلتك عبر مكاتب توصيل المنصة',
         );
         return;
       }
