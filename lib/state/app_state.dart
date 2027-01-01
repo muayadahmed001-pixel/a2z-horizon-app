@@ -668,7 +668,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString(ApiConfig.tokenKey, token);
           // v16.5: تذكّر الجلسة للدخول السريع بالبصمة/الرمز لاحقاً
-          await _rememberSession(token);
+          await _rememberSession(token, phone: phone);
 
           try {
             final meRes = await ApiClient.instance.get(Endpoints.me);
@@ -803,7 +803,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString(ApiConfig.tokenKey, token);
           // v16.5: تذكّر الجلسة للدخول السريع بالبصمة/الرمز لاحقاً
-          await _rememberSession(token);
+          await _rememberSession(token, phone: phone);
 
           final meRes = await ApiClient.instance.get(Endpoints.me);
           if (meRes['ok'] == true && meRes['user'] != null) {
@@ -942,6 +942,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_rememberedTokenKey);
+      await prefs.remove(_rememberedPhoneKey);
     } catch (_) {}
   }
 
@@ -950,6 +951,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // الجلسة الأخيرة تُحفظ على الجهاز (توكن مُتذكّر)، وشاشة الدخول تعرض
   // زر البصمة وزر الدخول بالرمز السري بدل كتابة كلمة المرور كل مرة.
   static const String _rememberedTokenKey = 'a2z_remembered_token';
+  static const String _rememberedPhoneKey = 'a2z_remembered_phone';
 
   /// هل توجد جلسة محفوظة يمكن فتحها بالبصمة/الرمز؟
   Future<bool> get hasRememberedSession async {
@@ -963,11 +965,25 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// حفظ التوكن كجلسة مُتذكّرة (تُستدعى بعد كل دخول ناجح بكلمة المرور/OTP)
-  Future<void> _rememberSession(String token) async {
+  Future<void> _rememberSession(String token, {String? phone}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_rememberedTokenKey, token);
+      // v16.53.0: هاتف الجلسة المُتذكّرة — لربط رمز الدفع بالحساب الصحيح (إصلاح P0)
+      await prefs.setString(_rememberedPhoneKey, phone ?? '');
     } catch (_) {}
+  }
+
+  /// رقم هاتف الجلسة المُتذكّرة (للدخول السريع بالرمز من شاشة الدخول)
+  Future<String?> get rememberedPhone async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final p = prefs.getString(_rememberedPhoneKey) ?? '';
+      if (p.isNotEmpty) return p;
+      final savedId = prefs.getInt(ApiConfig.sessionUserIdKey);
+      if (savedId != null) return (await repo.user(savedId)).phone;
+    } catch (_) {}
+    return null;
   }
 
   /// الدخول السريع: يفتح الجلسة المحفوظة (بعد نجاح البصمة أو الرمز السري)

@@ -67,7 +67,7 @@ class _LoginScreenState extends State<LoginScreen> {
       remembered = await app.hasRememberedSession;
       if (remembered) {
         bio = await AppLock.isBiometricEnabled && await AppLock.deviceSupportsBiometrics;
-        pin = await PayPin.enabled;
+        pin = await PayPin.enabledFor(await app.rememberedPhone);
       }
     } catch (_) {}
     if (!mounted) return;
@@ -93,7 +93,10 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _quickLoginPin() async {
     if (_busy || !mounted) return;
     setState(() => _error = '');
-    final ok = await PayPin.prompt(context, reason: 'أدخل رمز الدفع للدخول السريع إلى جلستك المحفوظة');
+    final app = context.read<AppState>();
+    final ok = await PayPin.prompt(context,
+        reason: 'أدخل رمز الدفع للدخول السريع إلى جلستك المحفوظة',
+        phone: await app.rememberedPhone);
     if (!ok) return;
     await _doQuickLogin();
   }

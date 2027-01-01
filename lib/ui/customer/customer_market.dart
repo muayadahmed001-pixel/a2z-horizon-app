@@ -3,6 +3,7 @@
 // مطابقة كاملة 1:1 لـ client-market.tsx في Next.js
 // شريط علوي ذهبي • تصنيفات كبرى • شبكة منتجات بصور حقيقية • متاجر السوق • طلباتي • استفساراتي • فلترة ذكية
 // ============================================================
+import '../../data/server_orders_sync.dart';
 import 'package:flutter/material.dart';
 // v16.26 CI: حُذف import services.dart — material.dart يصدّر كل العناصر المستخدمة (unnecessary_import)
 import 'package:provider/provider.dart';
@@ -2687,6 +2688,12 @@ class _MarketScreenState extends State<MarketScreen> {
                           );
                           app.bump();
                         }
+                          if (r.ok) {
+                            // v16.53.0: إلغاء على الخادم أيضاً (استرداد بمرجع فريد cancel-CODE)
+                            unawaited(ServerOrdersSync.upload(app.repo,
+                                orders: [o], customerPhone: me.phone,
+                                status: 'CANCELLED', refund: true));
+                          }
                       }
                     },
                     style: OutlinedButton.styleFrom(

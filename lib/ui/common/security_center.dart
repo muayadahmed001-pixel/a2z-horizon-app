@@ -66,7 +66,7 @@ class _A2ZSecurityCenterState extends State<A2ZSecurityCenter> {
 
   Future<void> _refreshPin() async {
     try {
-      final on = await PayPin.enabled;
+      final on = await PayPin.enabledFor(context.read<AppState>().me?.phone);
       if (!mounted) return;
       setState(() {
         _pinOn = on;

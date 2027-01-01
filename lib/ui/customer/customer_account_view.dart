@@ -52,7 +52,7 @@ class _CustomerAccountViewState extends State<CustomerAccountView> {
     final app = context.read<AppState>();
     try {
       final cur = await app.repo.getSetting(SettingsKeys.payPocketCurrency);
-      final pinOn = await PayPin.enabled;
+      final pinOn = await PayPin.enabledFor(app.me?.phone);
       if (mounted) {
         setState(() {
           _payCur = cur ?? '';

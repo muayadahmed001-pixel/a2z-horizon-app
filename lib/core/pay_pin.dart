@@ -3,20 +3,23 @@
 // «أقوم بإعداد رمز سري من ستة أرقام… وهو نفس الرمز عند عمليات دفع
 // الفواتير والطلبات» — بوابة واحدة قبل كل عملية مالية مؤكدة (confirmMoney).
 // يُخزَّن بصيغة SHA-256 في تفضيلات الجهاز ولا يُرسل للخادم أبداً.
+// v16.53.0 (إصلاح P0 — مصفوفة السيناريوهات): الرمز مربوط بكل حساب على حدة
+// (مفتاح لكل رقم هاتف) — رمز حساب لا يُقبل لحساب آخر على نفس الجهاز.
 // ============================================================
 import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../state/app_state.dart';
 
 /// خدمة رمز الدفع — تفعيل/تعطيل/تحقق + نافذة إدخال موحّدة
 class PayPin {
-  static const String _kHash = 'a2z.pay_pin_hash';
-  static const String _kEnabled = 'a2z.pay_pin_enabled';
-  static const String _kSetAt = 'a2z.pay_pin_set_at';
+  static const String _kHashLegacy = 'a2z.pay_pin_hash';
+  static const String _kEnabledLegacy = 'a2z.pay_pin_enabled';
+  static const String _kSetAtLegacy = 'a2z.pay_pin_set_at';
   static int _failedAttempts = 0;
   static DateTime? _blockedUntil;
 
@@ -24,43 +27,83 @@ class PayPin {
 
   static bool looksValid(String pin) => RegExp(r'^\d{6}$').hasMatch(pin);
 
-  static Future<bool> get enabled async {
-    final p = await SharedPreferences.getInstance();
-    final h = p.getString(_kHash) ?? '';
-    return (p.getBool(_kEnabled) ?? false) && h.isNotEmpty;
+  /// مفتاح لكل حساب — جوهر إصلاح P0
+  static String _hashKey(String phone) => 'a2z.pay_pin_hash_$phone';
+  static String _enabledKey(String phone) => 'a2z.pay_pin_enabled_$phone';
+  static String _setAtKey(String phone) => 'a2z.pay_pin_set_at_$phone';
+
+  /// ترحيل مرة واحدة: أول حساب يفتح بعد الترقية يرث رمز الجهاز القديم إن
+  /// وُجد ثم يُحذف المفتاح القديم — فلا يطالب به أي حساب آخر على الجهاز.
+  static Future<void> _migrateLegacy(SharedPreferences p, String phone) async {
+    final legacy = p.getString(_kHashLegacy) ?? '';
+    if (legacy.isEmpty) return;
+    if ((p.getString(_hashKey(phone)) ?? '').isEmpty) {
+      await p.setString(_hashKey(phone), legacy);
+      await p.setBool(_enabledKey(phone), p.getBool(_kEnabledLegacy) ?? true);
+      final at = p.getString(_kSetAtLegacy);
+      if (at != null) await p.setString(_setAtKey(phone), at);
+    }
+    await p.remove(_kHashLegacy);
+    await p.remove(_kEnabledLegacy);
+    await p.remove(_kSetAtLegacy);
   }
 
-  static Future<void> setPin(String pin) async {
+  /// هاتف حساب الجلسة الحالية من السياق (أو المُمرَّر صراحة)
+  static String? _sessionPhone(BuildContext context) {
+    try {
+      return context.read<AppState>().me?.phone;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<bool> enabledFor(String? phone) async {
+    final ph = (phone ?? '').trim();
+    if (ph.isEmpty) return false;
+    final p = await SharedPreferences.getInstance();
+    await _migrateLegacy(p, ph);
+    final h = p.getString(_hashKey(ph)) ?? '';
+    return (p.getBool(_enabledKey(ph)) ?? false) && h.isNotEmpty;
+  }
+
+  static Future<void> setPinFor(String phone, String pin) async {
     if (!looksValid(pin)) throw ArgumentError('رمز الدفع يجب أن يكون 6 أرقام');
+    final ph = phone.trim();
     final p = await SharedPreferences.getInstance();
-    await p.setString(_kHash, hash(pin));
-    await p.setBool(_kEnabled, true);
-    await p.setString(_kSetAt, DateTime.now().toIso8601String());
+    await p.setString(_hashKey(ph), hash(pin));
+    await p.setBool(_enabledKey(ph), true);
+    await p.setString(_setAtKey(ph), DateTime.now().toIso8601String());
   }
 
-  static Future<void> disable() async {
+  static Future<void> disableFor(String phone) async {
+    final ph = phone.trim();
     final p = await SharedPreferences.getInstance();
-    await p.remove(_kHash);
-    await p.setBool(_kEnabled, false);
+    await p.remove(_hashKey(ph));
+    await p.setBool(_enabledKey(ph), false);
   }
 
-  static Future<bool> verify(String pin) async {
+  static Future<bool> verifyFor(String? phone, String pin) async {
     if (!looksValid(pin)) return false;
+    final ph = (phone ?? '').trim();
+    if (ph.isEmpty) return false;
     final p = await SharedPreferences.getInstance();
-    final h = p.getString(_kHash) ?? '';
+    await _migrateLegacy(p, ph);
+    final h = p.getString(_hashKey(ph)) ?? '';
     return h.isNotEmpty && h == hash(pin);
   }
 
   /// إن كان الرمز مفعّلاً: اطلب إدخاله قبل تنفيذ العملية. يعيد true إن كان صحيحاً أو غير مفعّل.
   static Future<bool> ensureUnlocked(BuildContext context, {String? reason}) async {
-    if (!(await enabled)) return true;
+    if (!(await enabledFor(_sessionPhone(context)))) return true;
     if (!context.mounted) return false;
     final ok = await prompt(context, reason: reason);
     return ok;
   }
 
   /// نافذة إدخال الرمز — محمية بحد 5 محاولات مع حظر مؤقت لمنع التخمين
-  static Future<bool> prompt(BuildContext context, {String? reason, bool cancellable = true}) async {
+  static Future<bool> prompt(BuildContext context, {String? reason, bool cancellable = true, String? phone}) async {
+    final ph = phone ?? _sessionPhone(context);
+    if ((ph ?? '').trim().isEmpty) return true; // لا حساب جلسة → لا رمز يُطلب
     while (true) {
       if (_blockedUntil != null && _blockedUntil!.isAfter(DateTime.now())) {
         final remainingMins = _blockedUntil!.difference(DateTime.now()).inMinutes + 1;
@@ -83,7 +126,7 @@ class PayPin {
         ),
       );
       if (entered == null) return false;
-      if (await verify(entered)) {
+      if (await verifyFor(ph, entered)) {
         _failedAttempts = 0;
         _blockedUntil = null;
         return true;
@@ -114,7 +157,9 @@ class PayPin {
   /// نافذة ضبط/تغيير الرمز: تتحقق من الرمز الحالي إن كان مفعّلاً ثم تطلب الجديد مرتين.
   /// تعيد true عند الحفظ. تُستخدم من الإعدادات وبعد أول تسجيل دخول.
   static Future<bool> showSetPinSheet(BuildContext context, {String? intro}) async {
-    final isOn = await enabled;
+    final phone = (_sessionPhone(context) ?? '').trim();
+    if (phone.isEmpty) return false; // لا جلسة حساب → لا يعيّن رمزاً
+    final isOn = await enabledFor(phone);
     if (isOn) {
       final okCurrent = await prompt(context, reason: 'أدخل رمزك الحالي لتغييره');
       if (!okCurrent) return false;
@@ -128,10 +173,10 @@ class PayPin {
     );
     if (result == null) return false;
     if (result.remove) {
-      await disable();
+      await disableFor(phone);
       return true;
     }
-    await setPin(result.pin!);
+    await setPinFor(phone, result.pin!);
     return true;
   }
 

@@ -4,6 +4,8 @@
 // حسابات القيد المزدوج الحقيقي 1101=2101، محدد الخريطة، ودعم العملات الثلاث
 // ============================================================
 
+import 'dart:async';
+import '../../data/server_orders_sync.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
@@ -725,6 +727,12 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
         _submitting = false;
       });
       app.bump();
+        // v16.53.0 (موافقة العClient): رفع الطلب للخادم — يراه التاجر والكابتن من أي جهاز
+        unawaited(ServerOrdersSync.upload(app.repo,
+                orders: _completedAllOrders, customerPhone: me.phone)
+            .then((r) {
+          if (r != null && r['ok'] == true) app.bump();
+        }));
     } catch (e) {
       if (!mounted) return;
       setState(() {

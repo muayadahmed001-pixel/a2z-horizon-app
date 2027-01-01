@@ -46,6 +46,8 @@ class Endpoints {
   static const String cartClear = '/market/cart-clear';
   static const String checkout = '/market/checkout';
   static const String myOrders = '/market/orders-my';
+  // v16.53.0 (موافقة العميل 02/01): رفع طلبات محرك الجهاز إلى الخادم (mirror — لا تنفيذ مال مزدوج)
+  static const String ordersSync = '/market/orders/sync';
   static const String inquiriesMy = '/market/inquiries-my';
 
   // ---------- عمليات المتاجر والكباتن (Orders Lifecycle) ----------
