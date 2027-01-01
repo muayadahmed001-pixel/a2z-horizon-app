@@ -1849,13 +1849,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       // v16.47.4 (بلاغ العميل ٠١/٠١ — واجهة الكاشير بلا متجر ولا منتجات):
       // مزامنة مكان عمل الموظف كاملاً — متاجر الأدوار (الكاشير خاصة) بأدوارها
       // الفعلية وكتالوج منتجاتها المنشورة — قبل بناء بوابة POS.
-      await ServerCatalogSync.syncWorkplace(
+      // v16.47.6: إذا أدخلت المزامنة بيانات جديدة يُزاد dataVersion فوراً —
+      // شاشة POS تُعيد تحميل متاجرها وكتالوجها عند اكتمال المزامنة لا عند
+      // أول bump لاحق (المزامنة الأولى على جهاز نظيف كانت تكتمل بعد بناء
+      // البوابة فتظل الشاشة على بيانات البذر حتى حدث خارجي).
+      final workplaceChanged = await ServerCatalogSync.syncWorkplace(
         WorkplaceSyncContext(
           userId: me!.id,
           serverOnline: serverOnline,
           merchantRoles: apiMerchantRoles,
         ),
       );
+      if (workplaceChanged) dataVersion++;
 
       // إصلاح P0 «إشعار بطلب وبوابة التاجر فارغة»: سحب طلبات الخادم إلى محرك
       // الجهاز — الإشعارات كانت تتزامن من /notify/my لكن الطلبات نفسها لم

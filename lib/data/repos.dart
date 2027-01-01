@@ -283,17 +283,24 @@ class Repo {
 
   Future<List<Store>> myStores(int ownerId) async {
     final d = await db;
-    final rows = await d.query('stores', where: 'ownerId = ?', whereArgs: [ownerId], orderBy: 'id');
+    // v16.47.6: متاجر الخادم أولاً — نفس قاعدة الاختيار الافتراضي للكاشير.
+    final rows = await d.query('stores',
+        where: 'ownerId = ?',
+        whereArgs: [ownerId],
+        orderBy: 'remoteSynced DESC, id');
     return rows.map(Store.fromMap).toList();
   }
 
   /// متاجر المستخدم إما مالكاً أو عضو فريق (كاشير/كابتن)
   Future<List<Store>> myStoresOf(int userId) async {
     final d = await db;
+    // v16.47.6: متاجر الخادم المُزامَنة أولاً — كانت بوابة الكاشير تلتقط متجر
+    // البذر المحلي (معرف أصغر = أول القائمة) فتبيع بكتالوج وأسعار البذر.
     final rows = await d.rawQuery('''
       SELECT DISTINCT s.* FROM stores s
       LEFT JOIN merchant_roles mr ON mr.storeId = s.id AND mr.userId = ?
-      WHERE s.ownerId = ? OR mr.userId = ? ORDER BY s.id''', [userId, userId, userId]);
+      WHERE s.ownerId = ? OR mr.userId = ?
+      ORDER BY s.remoteSynced DESC, s.id''', [userId, userId, userId]);
     return rows.map(Store.fromMap).toList();
   }
 

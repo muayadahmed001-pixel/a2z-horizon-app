@@ -1740,6 +1740,10 @@ class Db {
     // من المخطط كلياً فكان استعلام إعلانات liveAds (s.city) يرمي استثناءاً
     // يُبتلع صمتاً فلا تظهر الإعلانات المدفوعة للزبائن أبداً
     try { await db.execute("ALTER TABLE stores ADD COLUMN city TEXT NOT NULL DEFAULT 'صنعاء'"); } catch (_) {}
+    // v16.47.6 (موجة 2 — P1): علامة متاجر الخادم المُزامَنة — بوابة الكاشير كانت
+    // تلتقط متجر البذر المحلي (معرفه الأصغر يتصدر الترتيب) بدل متاجر الدور
+    // الحقيقية؛ بهذه العلامة تتصدر المتاجر الخادمية أي اختيار افتراضي.
+    try { await db.execute("ALTER TABLE stores ADD COLUMN remoteSynced INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
 
     // ضمان وجود الجيوب النقدية الثلاثة (YER, SAR, USD) لكل عميل
     try {

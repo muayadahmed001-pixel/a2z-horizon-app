@@ -42,11 +42,14 @@ class ServerCatalogSync {
 
   /// مزامنة مكان عمل المستخدم: متاجر الأدوار (مالك/مشرف/كاشير) + منتجاتها.
   /// تُستدعى بعد الدخول وكل refresh — فشلها صامت (الوضع المحلي يستمر).
-  static Future<void> syncWorkplace(WorkplaceSyncContext ctx) async {
-    if (!ctx.serverOnline) return;
+  /// ترجع true إذا أدخلت/حدّثت شيئاً جديداً — يرفعها AppState إلى dataVersion
+  /// فتُعيد شاشات POS تحميل بياناتها فور اكتمال المزامنة لا عند حدث لاحق.
+  static Future<bool> syncWorkplace(WorkplaceSyncContext ctx) async {
+    if (!ctx.serverOnline) return false;
+    var changed = false;
     try {
       final res = await ApiClient.instance.get(Endpoints.merchantMyStores);
-      if (res['ok'] != true || res['stores'] is! List) return;
+      if (res['ok'] != true || res['stores'] is! List) return false;
       for (final s in (res['stores'] as List)) {
         if (s is! Map) continue;
         final rawId = (s['id'] ?? '').toString();
@@ -54,35 +57,44 @@ class ServerCatalogSync {
         final lid = localId(rawId);
         final name = (s['name'] ?? 'متجر').toString();
         final isActive = s['isActive'] != false;
-        await _upsertStaffStore(
-          ctx: ctx,
-          id: lid,
-          name: name,
-          category: (s['activityType'] ?? '').toString(),
-          status: isActive ? 'ACTIVE' : 'SUSPENDED',
-          isOpen: isActive ? 1 : 0,
-        );
+        changed = await _upsertStaffStore(
+              ctx: ctx,
+              id: lid,
+              name: name,
+              category: (s['activityType'] ?? '').toString(),
+              status: isActive ? 'ACTIVE' : 'SUSPENDED',
+              isOpen: isActive ? 1 : 0,
+            ) ||
+            changed;
         // الدور الفعلي من أدوار /auth/me بمطابقة محفظة الفرع (branchId).
         final role = _roleForBranch(ctx, (s['branchId'] ?? '').toString());
-        await _upsertStaffRole(ctx: ctx, storeId: lid, confirmedRole: role);
-        await syncStoreProducts(rawId, lid);
+        changed =
+            await _upsertStaffRole(ctx: ctx, storeId: lid, confirmedRole: role) ||
+            changed;
+        changed = await syncStoreProducts(rawId, lid) || changed;
       }
+      return changed;
     } catch (_) {
       // الخادم غير متاح؟ الوضع المحلي يعمل كالمعتاد — بلا أي تأثير.
+      return changed;
     }
   }
 
   /// سحب منتجات المتجر المنشورة إلى قاعدة الجهاز (كتالوج الكاشير/التاجر).
-  static Future<void> syncStoreProducts(String serverStoreId, int localStoreId) async {
+  /// ترجع true إذا أُدخل صف جديد (منتج لم يكن موجوداً محلياً).
+  static Future<bool> syncStoreProducts(String serverStoreId, int localStoreId) async {
+    var inserted = false;
     try {
       final res = await ApiClient.instance
           .get('${Endpoints.products}?storeId=$serverStoreId');
-      if (res['ok'] != true || res['products'] is! List) return;
+      if (res['ok'] != true || res['products'] is! List) return false;
       for (final p in (res['products'] as List)) {
         if (p is! Map) continue;
-        await _upsertServerProduct(p, localStoreId);
+        final isNew = await _upsertServerProduct(p, localStoreId);
+        inserted = inserted || isNew;
       }
     } catch (_) {}
+    return inserted;
   }
 
   static String _roleForBranch(WorkplaceSyncContext ctx, String branchId) {
@@ -96,7 +108,8 @@ class ServerCatalogSync {
   }
 
   /// إدخال/تحديث متجر موظف دون المساس بملكية صف موجود (ownerId لصاحبه).
-  static Future<void> _upsertStaffStore({
+  /// ترجع true إذا أُدخل متجر جديد أو تغيّر اسم/حالة/علامة المزامنة.
+  static Future<bool> _upsertStaffStore({
     required WorkplaceSyncContext ctx,
     required int id,
     required String name,
@@ -121,19 +134,33 @@ class ServerCatalogSync {
         'rating': 4.5,
         'balance': 0,
         'createdAt': DateTime.now().toIso8601String(),
+        // v16.47.6: متجر خادمي مؤكد — تتصدر متاجر الخادم الاختيار الافتراضي.
+        'remoteSynced': 1,
       });
-      return;
+      return true;
     }
     // موجود؟ حدّث الاسم/الحالة فقط — الملكية والحقول التشغيلية كما هي.
+    final old = exists.first;
+    final changed = old['name'] != name ||
+        old['status'] != status ||
+        old['isOpen'] != isOpen ||
+        old['remoteSynced'] != 1;
     await d.update(
       'stores',
-      {'name': name, 'category': category, 'status': status, 'isOpen': isOpen},
+      {
+        'name': name,
+        'category': category,
+        'status': status,
+        'isOpen': isOpen,
+        'remoteSynced': 1,
+      },
       where: 'id = ?',
       whereArgs: [id],
     );
+    return changed;
   }
 
-  static Future<void> _upsertStaffRole({
+  static Future<bool> _upsertStaffRole({
     required WorkplaceSyncContext ctx,
     required int storeId,
     /// الدور المؤكد من أدوار /auth/me — null حين لا مطابقة walletId
@@ -145,7 +172,7 @@ class ServerCatalogSync {
     // المنشأة لا تطابق محفظة أي فرع) ثم يفشل إدراج دور OWNER الصحيح بقيد
     // (storeId, userId) الفريد في كل refresh. دور المالك يثبّته جسر
     // _syncMerchantStoresFromApi، ودور الموظف يثبّته التطابق المؤكد أعلاه.
-    if (confirmedRole == null) return;
+    if (confirmedRole == null) return false;
     final d = await Db.instance();
     final exists = await d.query(
       'merchant_roles',
@@ -154,6 +181,10 @@ class ServerCatalogSync {
       limit: 1,
     );
     if (exists.isEmpty) {
+      // v16.47.6 (الجذر الحقيقي لبلاغ الكاشير): جدول merchant_roles المحلي لا
+      // يملك عمود createdAt — إدراجه كان يرمي "no column named createdAt"
+      // فيبتلع الاستثناء في syncWorkplace وينهار المسار كله بعد أول متجر:
+      // لا أدوار ولا منتجات ولا متجر ثانٍ — لهذا لم تكتمل المزامنة أبداً.
       await d.insert('merchant_roles', {
         'storeId': storeId,
         'userId': ctx.userId,
@@ -161,9 +192,8 @@ class ServerCatalogSync {
         'canViewSales': 1,
         'canWalletTransfer': 0,
         'canWalletWithdraw': 0,
-        'createdAt': DateTime.now().toIso8601String(),
       });
-      return;
+      return true;
     }
     // دور خادمي مؤكد يصحّح الصف القائم (قد كُتب محلياً OWNER عاماً
     // من مزامنة المتاجر بينما الخادم يقول CASHIER لهذا الفرع).
@@ -174,7 +204,9 @@ class ServerCatalogSync {
         where: 'storeId = ? AND userId = ?',
         whereArgs: [storeId, ctx.userId],
       );
+      return true;
     }
+    return false;
   }
 
   /// إدخال/تحديث منتج خادمي في جدول المنتجات المحلي بمعرف محلي ثابت.
@@ -183,10 +215,11 @@ class ServerCatalogSync {
   /// انتقائي لحقول الخادم فقط؛ حقول التاجر المحلية (القسم/الفئة/
   /// التكلفة/المورّد) لا تُمس، والتشكيلات تُحدَّث بمعرفاتها القائمة
   /// (لا حذف يعيد إدراجها فينقطع ربط سلال وطلبات قائمة بها).
-  static Future<void> _upsertServerProduct(Map p, int localStoreId) async {
+  /// ترجع true إذا أُدخل صف جديد (منتج لم يكن في قاعدة الجهاز).
+  static Future<bool> _upsertServerProduct(Map p, int localStoreId) async {
     final d = await Db.instance();
     final rawId = (p['id'] ?? '').toString();
-    if (rawId.isEmpty) return;
+    if (rawId.isEmpty) return false;
     final name = (p['name'] ?? '').toString().trim();
     int pid;
     List<Map<String, Object?>> existing;
@@ -240,6 +273,7 @@ class ServerCatalogSync {
       'active': 1,
     };
 
+    bool wasNew;
     if (existing.isEmpty) {
       // صف جديد كامل — القيم المحلية الافتراضية لما لا يرسله الخادم.
       await d.insert(
@@ -267,15 +301,22 @@ class ServerCatalogSync {
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
+      wasNew = true;
     } else {
-      await d.update('products', serverFields,
+      // v16.47.6: التحديث لا يمس المخزون المحلي — جهاز التاجر هو مصدر حقيقة
+      // المخزون (الخطوة ٢ والنشر يرفعانه للخادم) وبيع الكاشير يخصمه محلياً؛
+      // إعادة كتابة المخزون الخادمي فوق الصف القائم كانت تمحو أثر المبيعات
+      // المحلية عند كل إقلاع. المحتوى (أسعار/وصف/تشكيلات) يظل خادمياً.
+      final updateFields = <String, Object?>{...serverFields}..remove('stock');
+      await d.update('products', updateFields,
           where: 'id = ?', whereArgs: [pid]);
+      wasNew = false;
     }
 
     // التشكيلات — مطابقة بالخيارات المعيارية (مفاتيح مرتبة) وتحديث
     // الصف القائم بمعرفه؛ الغائب يُعطَّل تعطيلاً ليناً (لا حذف) حفاظاً
     // على مراجع السلال والطلبات القائمة.
-    if (p['variants'] is! List) return;
+    if (p['variants'] is! List) return wasNew;
     final existingVariants = await d.query('product_variants',
         where: 'productId = ?', whereArgs: [pid]);
     final matched = <int>{};
@@ -323,6 +364,7 @@ class ServerCatalogSync {
             where: 'id = ?', whereArgs: [id]);
       }
     }
+    return wasNew;
   }
 
   /// JSON معياري للخيارات — مفاتيح مرتبة هجائياً؛ يطابق بناء الخادم
