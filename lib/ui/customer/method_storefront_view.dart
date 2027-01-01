@@ -1844,7 +1844,12 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
       }
     }
     final f = unit?.stockFactor ?? defaultUnitFactor(m, _unitName);
-    return (f != null && f > 0) ? f * qty : 0;
+    // v16.52.2 (بلاغ UX P1): وحدة غير معروفة (مثل «عبوة» لمنتج زيت قديم
+    // طريقتها المستنتجة «باللتر») كانت تُرجع معاملاً فارغاً فيَحتجب زر
+    // الإضافة للسلة من التفاصيل برسالة تخاطب التاجر. العدل التجاري الصحيح:
+    // الوحدة غير القياسية تُباع كعنصر واحد — المخزون يُخصم بحد أدنى 1
+    // (نفس سلوك طريقة «بالقطعة والعبوة») بدل حجب الشراء.
+    return (f != null && f > 0) ? f * qty : qty.toDouble();
   }
 
   // ---------- تغيير القيم ----------

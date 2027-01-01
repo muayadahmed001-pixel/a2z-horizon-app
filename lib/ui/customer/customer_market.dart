@@ -965,6 +965,16 @@ class _MarketScreenState extends State<MarketScreen> {
         physics: const BouncingScrollPhysics(),
         child: Row(
           children: [
+            // 0) محفظتي — (مراجعة UX v16.52.2): الشريط السفلي داخل السوق
+            // خاص بالسوق فلا طريق مرئي للعودة للرئيسية؛ زر واضح أول الشريط
+            // يعيد للمحفظة (نفس مسار رجوع النظام لكن مرئي ومكتشف).
+            _marketToolPill(
+              icon: Icons.account_balance_wallet_rounded,
+              label: 'محفظتي',
+              active: false,
+              onTap: () => Navigator.pop(context),
+            ),
+            _vDivider(),
             // 1) التسوق الذاتي
             _marketToolPill(
               icon: Icons.qr_code_scanner_rounded,

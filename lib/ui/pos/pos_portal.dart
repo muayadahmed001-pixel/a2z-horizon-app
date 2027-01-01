@@ -539,7 +539,7 @@ class _PosSellState extends State<_PosSell> {
         actions: [
           IconButton(
             icon: const Icon(Icons.pause_circle_outline),
-            tooltip: 'الطلبات المعلقة',
+            tooltip: 'طلبات مؤجلة (مسودات محفوظة أثناء الخدمة)',
             onPressed: () => _showHeldOrders(context),
           ),
         ],
@@ -749,7 +749,7 @@ class _PosSellState extends State<_PosSell> {
                             label: Text('${heldOrders.length}'),
                             child: IconButton(
                               icon: const Icon(Icons.pause_presentation, color: A2Z.primary),
-                              tooltip: 'الطلبات المعلقة',
+                              tooltip: 'طلبات مؤجلة (مسودات محفوظة أثناء الخدمة)',
                               onPressed: () => _showHeldOrders(context),
                             ),
                           ),
@@ -1269,6 +1269,7 @@ class _PosSellState extends State<_PosSell> {
                     if (!await PosPrinter.isConnected()) {
                       // لا طابعة موصولة: افتح ورقة اختيار الطابعة ثم أكمل إن وُصلت
                       await showModalBottomSheet(
+      barrierLabel: 'إغلاق',
                         context: ctx,
                         isScrollControlled: true,
                         backgroundColor: Theme.of(ctx).colorScheme.surface,
@@ -1492,7 +1493,7 @@ class _PosSellState extends State<_PosSell> {
             if (list.isEmpty) {
               return const Padding(
                 padding: EdgeInsets.all(24),
-                child: EmptyState(icon: Icons.pause_circle_outline, title: 'لا توجد طلبات معلقة حالياً'),
+                child: EmptyState(icon: Icons.pause_circle_outline, title: 'لا توجد طلبات مؤجلة — زر «تعليق الطلب» أثناء إعداد فاتورة يحفظها هنا لاستئنافها لاحقاً'),
               );
             }
             return A2ZSheetBody(
@@ -2565,6 +2566,7 @@ class _PosInquiriesState extends State<_PosInquiries> {
   void _replyDialog(BuildContext context, AppState app, StoreInquiry q) {
     final replyCtrl = TextEditingController(text: q.reply ?? '');
     showModalBottomSheet(
+      barrierLabel: 'إغلاق',
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),

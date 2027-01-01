@@ -992,6 +992,7 @@ class _WifiCatalogScreenState extends State<WifiCatalogScreen> {
 
   Future<void> _openForm([Map<String, dynamic>? plan]) async {
     await showModalBottomSheet(
+      barrierLabel: 'إغلاق',
       context: context,
       isScrollControlled: true,
       builder: (ctx) => _WifiPlanSheet(workspace: widget.workspace, plan: plan, reviewedAt: _reviewedAt, onSaved: _load),
@@ -1074,7 +1075,7 @@ class _WifiCatalogScreenState extends State<WifiCatalogScreen> {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    '${_fmtPrice(p['price'])} ${p['currency']} • ${_allowanceLabel(p['durationMode'], p['durationMinutes'], 'دقيقة')} • ${_allowanceLabel(p['dataMode'], p['dataMegabytes'], 'ميجابايت')}',
+                    '${_fmtPrice(p['price'])} ${p['currency']} • ${_allowanceLabel(p['durationMode'], p['durationMinutes'], 'يوم')} • ${_allowanceLabel(p['dataMode'], p['dataMegabytes'], 'ميجابايت')}',
                     style: TextStyle(fontFamily: 'A2Z', fontSize: 11, color: A2Z.inkSoftOf(context)),
                   ),
                 ],
@@ -1084,10 +1085,23 @@ class _WifiCatalogScreenState extends State<WifiCatalogScreen> {
     );
   }
 
-  String _fmtPrice(dynamic v) => (double.tryParse('$v') ?? 0).toStringAsFixed(2);
+  String _fmtPrice(dynamic v) {
+    final f = double.tryParse('$v') ?? 0;
+    // UX: عرض ر.ي متسق مع بقية التطبيق بدل الصيغة الخام
+    return f.toStringAsFixed(f == f.roundToDouble() ? 0 : 2);
+  }
 
-  String _allowanceLabel(String? mode, dynamic value, String unit) =>
-      mode == 'LIMITED' ? '$value $unit' : mode == 'UNLIMITED' ? 'غير محدودة' : 'غير محدد';
+  String _allowanceLabel(String? mode, dynamic value, String unit) {
+    if (mode != 'LIMITED') return mode == 'UNLIMITED' ? 'غير محدودة' : 'غير محدد';
+    final n = (num.tryParse('$value') ?? 0);
+    if (unit == 'يوم') {
+      // الدقائق الخادمية تُعرض أياماً (جزء اليوم يقرب لرقم مفهوم)
+      final d = n / 1440;
+      final days = d == d.roundToDouble() ? d.round() : double.parse(d.toStringAsFixed(1));
+      return '$days يوم';
+    }
+    return '$n $unit';
+  }
 }
 
 class _WifiPlanSheet extends StatefulWidget {
@@ -1123,7 +1137,12 @@ class _WifiPlanSheetState extends State<_WifiPlanSheet> {
     _sku = TextEditingController(text: p?['sku']?.toString() ?? '');
     _name = TextEditingController(text: p?['name']?.toString() ?? '');
     _price = TextEditingController(text: p == null ? '' : (double.tryParse(p['price'].toString()) ?? 0).toStringAsFixed(2));
-    _duration = TextEditingController(text: p?['durationMinutes']?.toString() ?? '');
+    _duration = TextEditingController(
+        text: p == null
+            ? ''
+            : ((p['durationMinutes'] as num?) ?? 0) > 0
+                ? (((p['durationMinutes'] as num) / 1440).toStringAsFixed(((p['durationMinutes'] as num) % 1440 == 0) ? 0 : 1))
+                : '');
     _data = TextEditingController(text: p?['dataMegabytes']?.toString() ?? '');
     _currency = p?['currency']?.toString() ?? 'YER';
     _durationUnlimited = p != null && p['durationMode'] == 'UNLIMITED';
@@ -1154,9 +1173,15 @@ class _WifiPlanSheetState extends State<_WifiPlanSheet> {
     }
     int? durationMinutes;
     if (!_durationUnlimited) {
-      durationMinutes = int.tryParse(_duration.text.trim());
-      if (durationMinutes == null || durationMinutes < 1 || durationMinutes > 525600) {
-        setState(() { _msg = 'المدة بالدقائق (1 - 525600) أو اختر غير محدودة'; _err = true; });
+      // v16.52.2 (UX): المدة بالأيام لغة المستخدم — التحويل للدقائق هنا (عقد الخادم)
+      final days = double.tryParse(_duration.text.trim().replaceAll(',', '.'));
+      if (days == null || days <= 0 || days > 365) {
+        setState(() { _msg = 'المدة بالأيام (من جزء يوم إلى 365) أو اختر غير محدودة'; _err = true; });
+        return;
+      }
+      durationMinutes = (days * 1440).round();
+      if (durationMinutes < 1 || durationMinutes > 525600) {
+        setState(() { _msg = 'المدة خارج النطاق المسموح'; _err = true; });
         return;
       }
     }
@@ -1313,6 +1338,7 @@ class _WifiStockScreenState extends State<WifiStockScreen> {
   Future<void> _openImport() async {
     if (_selectedPlan == null) return;
     await showModalBottomSheet(
+      barrierLabel: 'إغلاق',
       context: context,
       isScrollControlled: true,
       builder: (ctx) => _WifiImportSheet(workspace: widget.workspace, plan: _selectedPlan!, reviewedAt: _reviewedAt, onSaved: _loadBatches),
@@ -1845,7 +1871,7 @@ class _WifiFulfillmentScreenState extends State<WifiFulfillmentScreen> {
             label: const Text('تقديم حساب التسوية', style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w700)),
           ),
         ] else if (v != null)
-          Text('لا مراكز تسوية مطابقة حالياً — يجب أن تملك محفظة مركز تاجر (MERCHANT_HQ) بنفس اسم الشبكة وعملتها.', style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: A2Z.inkSoftOf(context))),
+          Text('لا حساب استلام مطابق حالياً — يلزم فتح «مركز تاجر» باسم شبكتك نفسه وعملتها من بوابة التاجر (انضم بنشاطك → مركز تاجر) ثم يظهر هنا تلقائياً.', style: TextStyle(fontFamily: 'A2Z', fontSize: 11.5, color: A2Z.inkSoftOf(context))),
       ],
     );
   }
@@ -1853,7 +1879,7 @@ class _WifiFulfillmentScreenState extends State<WifiFulfillmentScreen> {
   String _blockerLabel(String b) => switch (b) {
         'CURRENT_READINESS_APPROVAL_REQUIRED' => 'اعتماد الجاهزية الحالية مطلوب أولاً',
         'SINGLE_CURRENCY_SETTLEMENT_REQUIRED' => 'توحيد عملة الباقات والجيب مطلوب',
-        'MATCHING_MERCHANT_SETTLEMENT_ACCOUNT_REQUIRED' => 'لا محفظة مركز تاجر مطابقة (نفس الاسم/العملة/المدينة)',
+        'MATCHING_MERCHANT_SETTLEMENT_ACCOUNT_REQUIRED' => 'لا حساب استلام مطابقاً — افتح مركز تاجر بنفس اسم الشبكة وعملتها أولاً',
         'OWNER_SETTLEMENT_PROPOSAL_REQUIRED' => 'لم يُقدَّم حساب تسوية بعد',
         'SETTLEMENT_PROPOSAL_STALE' => 'الاقتراح متقادم بعد تغير الجاهزية — أعد التقديم',
         'SEALED_STOCK_VERIFICATION_REQUIRED' => 'بانتظار تحقق الإدارة من الأظرفة المشفرة',
@@ -1909,6 +1935,7 @@ class _DeliveryZonesScreenState extends State<DeliveryZonesScreen> {
       return;
     }
     await showModalBottomSheet(
+      barrierLabel: 'إغلاق',
       context: context,
       isScrollControlled: true,
       builder: (ctx) => _ZoneSheet(workspace: widget.workspace, officeId: officeId, setup: _setup, zone: zone, onSaved: _load),

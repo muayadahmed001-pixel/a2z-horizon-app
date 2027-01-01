@@ -181,7 +181,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
                   // خريطة التوصيل الحية التفاعلية (REQ: Map-Kit Parity)
                   if (isActive) ...[
                     A2ZDeliveryMapView(
-                      orderCode: 'ORD-${o.id}',
+                      orderCode: o.code,
                       storeName: storeName,
                       customerAddress: o.address,
                       onCallDriver: () => _contactRider(o, whatsapp: false),
@@ -347,7 +347,7 @@ class _CustomerOrderTrackingViewState extends State<CustomerOrderTrackingView> {
               showModalBottomSheet(
                 context: context,
                 isScrollControlled: true,
-                builder: (_) => CustomerRollingPinQrSheet(orderCode: 'ORD-${o.id}', initialPin: pin),
+                builder: (_) => CustomerRollingPinQrSheet(orderCode: o.code, initialPin: pin),
               );
             },
             icon: const Icon(Icons.qr_code_2_rounded, size: 20),
