@@ -142,6 +142,12 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
   // نتيجة نجاح الطلب
   Order? _completedOrder;
 
+  // v16.52.1 (تحقيق فرق 1,300): الطلب متعدد المتاجر ينشئ طلباً لكل متجر —
+  // الإيصال كان يعرض الطلب الأول فقط (إجماليه + أجرته) فيظهر للعميل مبلغ
+  // أقل مما خُصم فعلاً. الآن تُحفظ كل الطلبات والمجموع الكلي من المحرك.
+  List<Order> _completedAllOrders = const [];
+  int _completedGrandTotal = 0;
+
   // v16.18: أجرة التوصيل من إعدادات القاعدة — تُقرأ عند فتح الدفع بدل الثابت
   int? _deliveryFeeSetting;
 
@@ -711,6 +717,11 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
       }
       setState(() {
         _completedOrder = ord;
+        _completedAllOrders = (d is Map && d['orders'] is List)
+            ? (d['orders'] as List).whereType<Order>().toList()
+            : [if (ord != null) ord];
+        _completedGrandTotal =
+            (d is Map && d['total'] is int) ? (d['total'] as int) : ((ord?.total ?? 0) + (ord?.deliveryFee ?? 0));
         _submitting = false;
       });
       app.bump();
@@ -3848,17 +3859,32 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                       Semantics(
                         container: true,
                         label: customerOrderReceiptSemanticsLabel(
-                          title: 'رقم الطلب',
-                          value: _completedOrder!.code,
+                          title: _completedAllOrders.length > 1 ? 'أرقام الطلبات' : 'رقم الطلب',
+                          value: _completedAllOrders.map((o) => o.code).join('، '),
                         ),
                         child: ExcludeSemantics(
-                          child: Text(
-                            _completedOrder!.code,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 15,
-                              color: A2Z.royalBlue,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                _completedAllOrders.length > 1
+                                    ? '${_completedAllOrders.length} طلبات: ${_completedAllOrders.first.code} …'
+                                    : _completedOrder!.code,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 15,
+                                  color: A2Z.royalBlue,
+                                ),
+                              ),
+                              if (_completedAllOrders.length > 1)
+                                Text(
+                                  _completedAllOrders.map((o) => o.code).join(' • '),
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: A2Z.ink3Of(context),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                       ),
@@ -3928,11 +3954,11 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                         label: customerOrderReceiptSemanticsLabel(
                           title: 'الإجمالي المدفوع',
                           value:
-                              '${Money.fmt(_completedOrder!.total + _completedOrder!.deliveryFee)} ريال يمني',
+                              '${Money.fmt(_completedGrandTotal > 0 ? _completedGrandTotal : _completedOrder!.total + _completedOrder!.deliveryFee)} ريال يمني',
                         ),
                         child: ExcludeSemantics(
                           child: Text(
-                            '${Money.fmt(_completedOrder!.total + _completedOrder!.deliveryFee)} ر.ي',
+                            '${Money.fmt(_completedGrandTotal > 0 ? _completedGrandTotal : _completedOrder!.total + _completedOrder!.deliveryFee)} ر.ي${_completedAllOrders.length > 1 ? ' (${_completedAllOrders.length} متاجر) ' : ''}',
                             style: TextStyle(
                               fontWeight: FontWeight.w600,
                               fontSize: 15,
