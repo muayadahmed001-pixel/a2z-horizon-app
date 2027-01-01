@@ -667,11 +667,29 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           try {
             final meRes = await ApiClient.instance.get(Endpoints.me);
             if (meRes['ok'] == true && meRes['user'] != null) {
-              me = await _bridgeToLocal(_parseUser(meRes['user'] as Map<String, dynamic>));
-              apiMerchantRoles = _parseApiMerchantRoles((meRes['user'] as Map<String, dynamic>)['merchantRoles']);
+              // v16.47.5 (موجة 2 — P1 تعليق الدخول): نجاح التحقق الخادمي يجب
+              // ألا يعلق أبداً على قاعدة الجهاز المعطلة (worker المتصفح ميت
+              // تحت ضغط الموارد فتعلق كل استعلاماته بلا رد). مهلة 25 ثانية على
+              // العمل المحلي؛ مع انقضائها يكتمل الدخول ببيانات الخادم ويعيد
+              // التطبيق المزامنة تلقائياً في refresh لاحق — بدل شاشة دخول
+              // مجمدة وزر معطل إلى ما لا نهاية.
+              try {
+                me = await _bridgeToLocal(
+                  _parseUser(meRes['user'] as Map<String, dynamic>),
+                ).timeout(const Duration(seconds: 25));
+              } on TimeoutException {
+                me = _parseUser(meRes['user'] as Map<String, dynamic>);
+              }
+              apiMerchantRoles = _parseApiMerchantRoles(
+                (meRes['user'] as Map<String, dynamic>)['merchantRoles'],
+              );
               await prefs.setInt(ApiConfig.sessionUserIdKey, me!.id);
               _pendingAutoRoute = true; // إصلاح P0: فتح لوحة الدور مباشرة بعد الدخول
-              await refresh();
+              try {
+                await refresh().timeout(const Duration(seconds: 25));
+              } on TimeoutException {
+                // الجلسة صالحة والتوكن محفوظ — تعيد refresh نفسها لاحقاً.
+              }
               notifyListeners();
               return OpResult(true, 'تم تسجيل الدخول بنجاح', data: {'token': token, 'user': meRes['user']});
             }
