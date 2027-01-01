@@ -95,6 +95,37 @@ class Endpoints {
   static const String registryMy = '/registry/my';
   static const String registrySubmit = '/registry/submit';
 
+  // ---------- v16.48 (طلب العميل 02/01): بوابة المزود — سلسلة /api/registry ----------
+  // كل العقود موجودة ومختبرة في الخلفية (tests/wifi-*.test.ts وdelivery-*.test.ts)
+  // — اللوحة استهلاك لها فقط، بلا أي تعديل خلفي. عمليات التسجيل والتخطيط
+  // والمراجعة كلها IdempotencyKey + expectedRevision وتفعيلها بيد الإدارة.
+  static const String registryWorkspaces = '/registry/workspaces';
+  static const String registryWorkspace = '/registry/workspace';
+  static const String registryWorkspaceDraftSave = '/registry/workspace-draft-save';
+  static const String registryTeam = '/registry/team';
+  static const String registryTeamInvitations = '/registry/team-invitations';
+  static const String registryTeamInvite = '/registry/team-invite';
+  static const String registryTeamChangeRole = '/registry/team-change-role';
+  static const String registryTeamRevoke = '/registry/team-revoke';
+  static const String registryTeamRespond = '/registry/team-respond';
+  static const String registryWifiCatalog = '/registry/wifi-catalog';
+  static const String registryWifiPlanSave = '/registry/wifi-plan-save';
+  static const String registryWifiPlanDisable = '/registry/wifi-plan-disable';
+  static const String registryWifiStockBatches = '/registry/wifi-stock-batches';
+  static const String registryWifiStockImport = '/registry/wifi-stock-import';
+  static const String registryWifiStockRevoke = '/registry/wifi-stock-revoke';
+  static const String registryWifiReadiness = '/registry/wifi-readiness';
+  static const String registryWifiReadinessSubmit = '/registry/wifi-readiness-submit';
+  static const String registryWifiFulfillment = '/registry/wifi-fulfillment';
+  static const String registryWifiFulfillmentPropose = '/registry/wifi-fulfillment-propose';
+  static const String registryDeliverySetup = '/registry/delivery-setup';
+  static const String registryDeliveryZoneSave = '/registry/delivery-zone-save';
+  static const String registryDeliveryZoneDisable = '/registry/delivery-zone-disable';
+  static const String registryDeliveryRosterSave = '/registry/delivery-roster-save';
+  static const String registryDeliveryRosterDisable = '/registry/delivery-roster-disable';
+  static const String registryDeliveryReadiness = '/registry/delivery-readiness';
+  static const String registryDeliveryReadinessSubmit = '/registry/delivery-readiness-submit';
+
   // ---------- وكيل التغذية (Agent Wallet — REQ العميل 28/11) ----------
   static const String agentList = '/agent/agents';
   static const String agentMyWallet = '/agent/my-wallet';

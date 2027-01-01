@@ -183,6 +183,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// null = لا يوجد ملف (غير مسجّل كابتن أو وضع محلي بلا خادم)
   Map<String, dynamic>? apiDriverProfile;
 
+  /// v16.48 (طلب العميل 02/01): تسجيلات مزود الخدمة للجلسة الحالية —
+  /// شبكات واي فاي وغرف توصيل. تحدَّث في كل refresh من /registry/my (مع
+  /// سقوط محلي) وتفتح بوابة المزود لمن فيه تسجيل معتمد. حقل serverId هو
+  /// المعرف الخادمي الفعلي لكل سلسلة عمليات /api/registry.
+  List<ProviderReg> providerRegs = const <ProviderReg>[];
+
   /// آخر إيصال تسليم من الخادم (قيد أجرة التوصيل 2105) — يعرضه سجل الأرباح
   Map<String, dynamic>? lastServerDeliveryReceipt;
 
@@ -1920,6 +1926,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         if (me!.role == Roles.agent) {
           list.add('agent');
         }
+        // v16.48 (طلب العميل 02/01): بوابة المزود — لمالك شبكة واي فاي أو غرفة
+        // توصيل معتمدة من الإدارة (تسجيل APPROVED بمراجعة مكتملة). المصدر:
+        // /registry/my الخادمي مع سقوط محلي؛ المخزنة في providerRegs للبوابة.
+        try {
+          providerRegs = await fetchMyProviderRegs();
+        } catch (_) {
+          providerRegs = const <ProviderReg>[];
+        }
+        // /registry/my يعيد تسجيلات المستخدم الحالي فقط (فلتر الخادم على
+        // submittedByUserId) — يكفي فحص الاعتماد هنا بلا فحص ملكية إضافي.
+        if (providerRegs.any((r) => r.status == 'APPROVED')) {
+          list.add('provider');
+        }
         availablePortals = list;
       }
 
@@ -1941,6 +1960,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           // إلى بوابة العميل (agentPortal=0 بالتشخيص الحي) لأن التوجيه التلقائي
           // لا يملك فرعاً للوكيل رغم إضافته إلى availablePortals.
           activePortal = 'agent';
+        } else if (availablePortals.contains('provider')) {
+          // v16.48: مالك شبكة/غرفة توصيل معتمد لا يملك دور تاجر — أول بوابة
+          // له هي لوحة المزود، ومحفظته الشخصية تبقى متاحة بجانبها.
+          activePortal = 'provider';
         } else {
           activePortal = 'client';
         }

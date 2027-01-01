@@ -12,6 +12,7 @@ import '../state/app_state.dart';
 import 'admin/admin_portal.dart';
 import 'agent/agent_portal.dart';
 import 'customer/customer_portal.dart';
+import 'provider/provider_portal.dart';
 import 'design/a2z_button.dart';
 import 'design/a2z_dialog.dart';
 import 'design/a2z_network_banner.dart';
@@ -67,6 +68,7 @@ class _ShellState extends State<Shell> {
       'pos' => const PosPortal(),
       'driver' => const RiderPortal(),
       'agent' => const AgentPortal(), // بوابة وكيل التغذية (REQ العميل)
+      'provider' => const ProviderPortal(), // v16.48: بوابة المزود (شبكة/غرفة توصيل)
       _ => const CustomerPortal(),
     };
 

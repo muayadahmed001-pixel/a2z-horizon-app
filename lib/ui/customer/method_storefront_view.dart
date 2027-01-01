@@ -16,6 +16,7 @@
 // البيانات كلها من قاعدة بيانات التطبيق (المنتجات/التشكيلات/المفضلة/السلة)
 // ولا يوجد أي «رموز» أو شبكة رموز في أي مكان.
 // ============================================================
+import 'product_motion.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -827,7 +828,10 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                                 ProductMethodInfo.fromProduct(p);
                             final isOffer =
                                 p.hasSpecialPrice || info.price4 > 0;
-                            return _ProductCard(
+                            // v16.48: دخول متدرج لبطاقات واجهة المتجر
+                            return ProductEntrance(
+                              index: i,
+                              child: _ProductCard(
                               product: p,
                               info: info,
                               variants:
@@ -839,6 +843,7 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                               onOpen: () => _openDetail(p),
                               onFav: () => _toggleFavorite(p.id),
                               onQuickAdd: () => _quickAdd(p),
+                              ),
                             );
                           },
                         );
@@ -2184,7 +2189,11 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            Container(
+                            Hero(
+                              // v16.48: طيران الصورة من بطاقة السوق إلى التفاصيل —
+                              // استمرارية بصرية بلا أي تغيير في خط أنابيب الصور.
+                              tag: 'pimg-${widget.product.id}',
+                              child: Container(
                               decoration: const BoxDecoration(
                                 color: Color(0xFF0F172A),
                                 borderRadius: BorderRadius.vertical(
@@ -2212,6 +2221,7 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
                                       borderRadius: 0,
                                       fit: BoxFit.cover,
                                     ),
+                              ),
                             ),
                             Positioned(
                               top: 16,

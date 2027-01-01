@@ -113,6 +113,17 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
           // العدد تُبنى مرة واحدة، أما بطاقات الطلبات وسجل القيود (قد تبلغ مئات)
           // فتُبنى حسب الشاشة فقط بدل بناء القائمة كلها دفعة واحدة.
           final List<JournalEntry> shownEntries = _filterEntries(entries);
+          // (طلب العميل 02/01): آخر تسجيل لكل نوع مزود — حالة البطاقة ديناميكية
+          ProviderReg? regOfKind(String kind) {
+            ProviderReg? found;
+            for (final r in myRegs) {
+              if (r.kind == kind) found = r;
+            }
+            return found;
+          }
+
+          final myWifiReg = regOfKind(ProviderReg.kindWifi);
+          final myDeliveryReg = regOfKind(ProviderReg.kindDelivery);
           final List<Widget> head = <Widget>[
             // حالة الخطأ مرئية مع إعادة محاولة (بدل قوائم فارغة صامتة)
             if (snap.hasError)
@@ -123,6 +134,149 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                   onRetry: _reload,
                 ),
               ),
+            // ===== (طلب العميل 02/01) بطاقات الانضمام الأربع تتصدر الصفحة =====
+            // كانت آخر الذيل بعد سجل الحركات — الآن قبل «طلباتي والتوصيل»
+            // وبقية الأقسام، وسلوكها ديناميكي وفق أدوار المستخدم وتسجيلاته.
+            Row(
+              children: [
+                Expanded(
+                  child: _ActionCard(
+                    icon: hasMerchantAccess
+                        ? Icons.verified_rounded
+                        : Icons.storefront_rounded,
+                    title: hasMerchantAccess ? 'دخول نشاطك' : 'انضم بنشاطك',
+                    sub: hasMerchantAccess
+                        ? 'المحفظة • المبيعات • التقارير'
+                        : 'سجّل متجرك وافتح نشاطك فوراً',
+                    badge: hasMerchantAccess ? 'نشاط فعّال' : 'خطوتان',
+                    iconColor: hasMerchantAccess
+                        ? A2Z.okOf(context)
+                        : A2Z.warnOf(context),
+                    bgColor: hasMerchantAccess
+                        ? A2Z.okSoftOf(context)
+                        : A2Z.warnSoftOf(context),
+                    borderColor: (hasMerchantAccess
+                            ? A2Z.okOf(context)
+                            : A2Z.warnOf(context))
+                        .withValues(alpha: 0.35),
+                    onTap: hasMerchantAccess
+                        ? () {
+                            if (app.availablePortals.contains('merchant')) {
+                              app.setPortal('merchant');
+                            } else if (app.availablePortals.contains('pos')) {
+                              app.setPortal('pos');
+                            } else if (app.availablePortals
+                                .contains('driver')) {
+                              app.setPortal('driver');
+                            }
+                          }
+                        : () => _openJoinFlow(context),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _ActionCard(
+                    icon: Icons.badge_rounded,
+                    title: 'دخول الفريق',
+                    sub: 'كاشير • كابتن • مشرف',
+                    badge: 'طاقم العمل',
+                    iconColor: A2Z.primaryOf(context),
+                    bgColor: A2Z.primaryOf(context).withValues(alpha: 0.10),
+                    borderColor: A2Z.primaryOf(context).withValues(alpha: 0.30),
+                    onTap: () => _openTeamSheet(context),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            // ===== الغرف — تسجيل مزودي الخدمة الذاتي (REQ العميل 29/11) =====
+            // أصحاب شبكات الواي فاي يسجلون شبكاتهم بأنفسهم + شركات التوصيل تنضم كغرفة
+            // (طلب العميل 02/01): الشارة تعكس آخر حالة تسجيل من الإدارة.
+            _buildSectionHeader(
+              icon: Icons.hub_outlined,
+              title: 'الغرف — سجّل مزود خدمتك بنفسك',
+              sub: 'شبكات واي فاي • شركات توصيل — الاعتماد من الإدارة',
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: _ActionCard(
+                    icon: Icons.wifi_rounded,
+                    title: 'سجّل شبكة واي فاي',
+                    sub: 'أضف شبكتك وباقاتها للعملاء',
+                    badge: switch (myWifiReg?.status) {
+                      'APPROVED' => 'معتمد ✓',
+                      'PENDING' => 'قيد المراجعة',
+                      'REJECTED' => 'مرفوض — أعد المحاولة',
+                      _ => 'أصحاب الشبكات',
+                    },
+                    iconColor: switch (myWifiReg?.status) {
+                      'APPROVED' => A2Z.okOf(context),
+                      'REJECTED' => A2Z.destructiveOf(context),
+                      'PENDING' || null => A2Z.infoOf(context),
+                      _ => A2Z.infoOf(context),
+                    },
+                    bgColor: switch (myWifiReg?.status) {
+                      'APPROVED' => A2Z.okSoftOf(context),
+                      'REJECTED' => A2Z.destructiveOf(context).withValues(alpha: 0.10),
+                      'PENDING' || null => A2Z.infoSoftOf(context),
+                      _ => A2Z.infoSoftOf(context),
+                    },
+                    borderColor: switch (myWifiReg?.status) {
+                      'APPROVED' => A2Z.okOf(context).withValues(alpha: 0.35),
+                      'REJECTED' => A2Z.destructiveOf(context).withValues(alpha: 0.35),
+                      'PENDING' || null => A2Z.infoOf(context).withValues(alpha: 0.35),
+                      _ => A2Z.infoOf(context).withValues(alpha: 0.35),
+                    },
+                    onTap: () => ProviderRegSheet.show(
+                      context,
+                      kind: ProviderReg.kindWifi,
+                      onDone: () => app.bump(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _ActionCard(
+                    icon: Icons.local_shipping_rounded,
+                    title: 'سجّل غرفة توصيل',
+                    sub: 'انضم كشركة توصيل للمنصة',
+                    badge: switch (myDeliveryReg?.status) {
+                      'APPROVED' => 'معتمد ✓',
+                      'PENDING' => 'قيد المراجعة',
+                      'REJECTED' => 'مرفوض — أعد المحاولة',
+                      _ => 'شركات التوصيل',
+                    },
+                    iconColor: switch (myDeliveryReg?.status) {
+                      'APPROVED' => A2Z.okOf(context),
+                      'REJECTED' => A2Z.destructiveOf(context),
+                      'PENDING' || null => A2Z.primaryOf(context),
+                      _ => A2Z.primaryOf(context),
+                    },
+                    bgColor: switch (myDeliveryReg?.status) {
+                      'APPROVED' => A2Z.okSoftOf(context),
+                      'REJECTED' => A2Z.destructiveOf(context).withValues(alpha: 0.10),
+                      'PENDING' || null => A2Z.primaryOf(context).withValues(alpha: 0.10),
+                      _ => A2Z.primaryOf(context).withValues(alpha: 0.10),
+                    },
+                    borderColor: switch (myDeliveryReg?.status) {
+                      'APPROVED' => A2Z.okOf(context).withValues(alpha: 0.35),
+                      'REJECTED' => A2Z.destructiveOf(context).withValues(alpha: 0.35),
+                      'PENDING' || null => A2Z.primaryOf(context).withValues(alpha: 0.30),
+                      _ => A2Z.primaryOf(context).withValues(alpha: 0.30),
+                    },
+                    onTap: () => ProviderRegSheet.show(
+                      context,
+                      kind: ProviderReg.kindDelivery,
+                      onDone: () => app.bump(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+
             // ===== طلباتي والتوصيل الحي =====
             _buildSectionHeader(
               icon: Icons.local_shipping_outlined,
@@ -171,166 +325,7 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                 'جرّب تصنيفاً آخر أو اختر «الكل» لعرض كل حركاتك.',
               ),
 
-            const SizedBox(height: 16),
-
-            // ===== بطاقتان رئيسيتان (مطابقة Next.js 1:1 بأيقونات فلاتر أصلية) =====
-            Row(
-              children: [
-                Expanded(
-                  child: _ActionCard(
-                    icon: Icons.storefront_rounded,
-                    title: 'انضم بنشاطك',
-                    sub: 'سجّل متجرك وافتح نشاطك فوراً',
-                    badge: 'خطوتان',
-                    iconColor: A2Z.warnOf(context),
-                    bgColor: A2Z.warnSoftOf(context),
-                    borderColor: A2Z.warnOf(context).withValues(alpha: 0.35),
-                    onTap: () => _openJoinFlow(context),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _ActionCard(
-                    icon: Icons.badge_rounded,
-                    title: 'دخول الفريق',
-                    sub: 'كاشير • كابتن • مشرف',
-                    badge: 'طاقم العمل',
-                    iconColor: A2Z.primaryOf(context),
-                    bgColor: A2Z.primaryOf(context).withValues(alpha: 0.10),
-                    borderColor: A2Z.primaryOf(context).withValues(alpha: 0.30),
-                    onTap: () => _openTeamSheet(context),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-
-            // ===== الغرف — تسجيل مزودي الخدمة الذاتي (REQ العميل 29/11) =====
-            // أصحاب شبكات الواي فاي يسجلون شبكاتهم بأنفسهم + شركات التوصيل تنضم كغرفة
-            _buildSectionHeader(
-              icon: Icons.hub_outlined,
-              title: 'الغرف — سجّل مزود خدمتك بنفسك',
-              sub: 'شبكات واي فاي • شركات توصيل — الاعتماد من الإدارة',
-            ),
-            Row(
-              children: [
-                Expanded(
-                  child: _ActionCard(
-                    icon: Icons.wifi_rounded,
-                    title: 'سجّل شبكة واي فاي',
-                    sub: 'أضف شبكتك وباقاتها للعملاء',
-                    badge: 'أصحاب الشبكات',
-                    iconColor: A2Z.infoOf(context),
-                    bgColor: A2Z.infoSoftOf(context),
-                    borderColor: A2Z.infoOf(context).withValues(alpha: 0.35),
-                    onTap: () => ProviderRegSheet.show(
-                      context,
-                      kind: ProviderReg.kindWifi,
-                      onDone: () => app.bump(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _ActionCard(
-                    icon: Icons.local_shipping_rounded,
-                    title: 'سجّل غرفة توصيل',
-                    sub: 'انضم كشركة توصيل للمنصة',
-                    badge: 'شركات التوصيل',
-                    iconColor: A2Z.primaryOf(context),
-                    bgColor: A2Z.primaryOf(context).withValues(alpha: 0.10),
-                    borderColor: A2Z.primaryOf(context).withValues(alpha: 0.30),
-                    onTap: () => ProviderRegSheet.show(
-                      context,
-                      kind: ProviderReg.kindDelivery,
-                      onDone: () => app.bump(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-
-            // الوصول المباشر للنشاط التجاري إن كانت له أدوار
-            if (hasMerchantAccess) ...[
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: A2Z.okOf(context).withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: A2Z.okOf(context).withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.verified_rounded,
-                      color: A2Z.okOf(context),
-                      size: 28,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'أنت مسجل بنشاط تجاري فعّال',
-                            style: TextStyle(
-                              fontFamily: 'A2Z',
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: A2Z.inkOf(context),
-                            ),
-                          ),
-                          Text(
-                            'المحفظة • المبيعات • التقارير',
-                            style: TextStyle(
-                              fontFamily: 'A2Z',
-                              fontSize: 11,
-                              color: A2Z.inkSoftOf(context),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    ElevatedButton(
-                      onPressed: () {
-                        if (app.availablePortals.contains('merchant')) {
-                          app.setPortal('merchant');
-                        } else if (app.availablePortals.contains('pos')) {
-                          app.setPortal('pos');
-                        } else if (app.availablePortals.contains('driver')) {
-                          app.setPortal('driver');
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: A2Z.okOf(context),
-                        foregroundColor:
-                            Theme.of(context).brightness == Brightness.dark
-                            ? Colors.black
-                            : Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      child: const Text(
-                        'دخول النشاط ←',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-            ],
+            const SizedBox(height: 18),
 
             // ===== طلبات الانضمام التجاري الخاصة بي =====
             if (joinReqs.isNotEmpty) ...[

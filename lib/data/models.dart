@@ -2002,7 +2002,9 @@ class ProviderReg {
   factory ProviderReg.fromApi(Map<String, dynamic> j) => ProviderReg(
         id: (j['id'] ?? '') as String,
         kind: (j['kind'] ?? kindWifi) as String,
-        submittedByUserId: null,
+        // v16.48: الملكية الخادمية ضرورية لبوابة المزود — معرّف المستخدم
+        // الخادمي لصاحب التسجيل (cuid نصي)؛ تقارَن بمعرف جلسة /auth/me.
+        submittedByUserId: int.tryParse('${j['submittedByUserId']}'),
         companyName: (j['companyName'] ?? '') as String,
         contactName: (j['contactName'] ?? '') as String,
         phone: (j['phone'] ?? '') as String,

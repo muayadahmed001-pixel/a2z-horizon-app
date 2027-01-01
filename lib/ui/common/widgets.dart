@@ -782,6 +782,9 @@ class A2ZPortals {
     'pos': {'title': 'نقطة البيع', 'short': 'نقطة البيع', 'icon': Icons.point_of_sale_rounded, 'sub': 'المبيعات السريعة والباركود'},
     'driver': {'title': 'بوابة الكابتن', 'short': 'الكابتن', 'icon': Icons.two_wheeler_rounded, 'sub': 'توصيل الطلبات وتأكيد التسليم'},
     'agent': {'title': 'بوابة الوكيل', 'short': 'الوكيل', 'icon': Icons.local_atm_rounded, 'sub': 'التغذية والاسترداد والتسويات'},
+    // v16.48 (طلب العميل 02/01): بوابة مالك شبكة الواي فاي / غرفة التوصيل —
+    // تظهر فقط لمن له تسجيل معتمد من الإدارة (availablePortals في AppState).
+    'provider': {'title': 'لوحة المزود', 'short': 'المزود', 'icon': Icons.hub_rounded, 'sub': 'مساحة عمل الشبكة أو غرفة التوصيل'},
     'admin': {'title': 'لوحة الإدارة', 'short': 'الإدارة', 'icon': Icons.admin_panel_settings_rounded, 'sub': 'المطابقة والرقابة والامتثال'},
   };
 }

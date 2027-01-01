@@ -23,6 +23,7 @@ import '../design/a2z_design.dart' hide A2ZAppBar;
 import '../design/a2z_responsive.dart';
 import 'customer_checkout_view.dart';
 import 'customer_order_tracking_view.dart';
+import 'product_motion.dart';
 import 'customer_store_details_view.dart';
 import 'method_storefront_view.dart';
 import 'customer_self_shopping_scanner_dialog.dart';
@@ -1683,7 +1684,10 @@ class _MarketScreenState extends State<MarketScreen> {
             final bool isFav = _favorites.contains(p.id);
             final bool isAdded = _addedFlashId == p.id;
 
-            return InkWell(
+            // v16.48: دخول متدرج للبطاقات — حيوية بلا تعقيد (يحترم تقليل الحركة)
+            return ProductEntrance(
+              index: i,
+              child: InkWell(
               borderRadius: BorderRadius.circular(18),
               onTap: () {
                 if (store == null) {
@@ -1703,7 +1707,9 @@ class _MarketScreenState extends State<MarketScreen> {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          ProductMediaImage(
+                          Hero(
+                            tag: 'pimg-${p.id}',
+                            child: ProductMediaImage(
                             category: p.category,
                             name: p.name,
                             size: double.infinity,
@@ -1716,6 +1722,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                     p.displayImage.startsWith('http'))
                                 ? p.displayImage
                                 : null,
+                            ),
                           ),
                           if (p.hasSpecialPrice)
                             Positioned(
@@ -1809,11 +1816,9 @@ class _MarketScreenState extends State<MarketScreen> {
                                         child: Stack(
                                           alignment: Alignment.center,
                                           children: [
-                                            Icon(
-                                              isFav
-                                                  ? Icons.favorite_rounded
-                                                  : Icons
-                                                        .favorite_border_rounded,
+                                            // v16.48: نبضة قلب عند التبديل — تأكيد فوري للنقر
+                                            FavPulseHeart(
+                                              isFav: isFav,
                                               color: isFav
                                                   ? A2Z.destructiveOf(context)
                                                   : Colors.white,
@@ -1892,7 +1897,10 @@ class _MarketScreenState extends State<MarketScreen> {
                                     _openMarketProduct(p, store);
                                   }
                                 },
-                                child: Container(
+                                child: AnimatedContainer(
+                                  // v16.48: تحوّل سلس بدل التبديل الفوري
+                                  duration: A2ZMotion.durationOf(context, A2ZMotion.fast),
+                                  curve: A2ZMotion.curveOf(context),
                                   width: 36,
                                   height: 36,
                                   decoration: BoxDecoration(
@@ -1911,12 +1919,22 @@ class _MarketScreenState extends State<MarketScreen> {
                                     ],
                                   ),
                                   child: Center(
-                                    child: Text(
-                                      '+',
-                                      style: TextStyle(
-                                        color: A2Z.inkOf(context),
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w600,
+                                    child: QuickAddFlash(
+                                      added: isAdded,
+                                      plusIcon: Text(
+                                        '+',
+                                        key: const ValueKey('plus'),
+                                        style: TextStyle(
+                                          color: A2Z.inkOf(context),
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      checkIcon: Icon(
+                                        Icons.check_rounded,
+                                        key: const ValueKey('check'),
+                                        color: Colors.white,
+                                        size: 19,
                                       ),
                                     ),
                                   ),
@@ -2097,6 +2115,7 @@ class _MarketScreenState extends State<MarketScreen> {
                   ],
                 ),
               ),
+            ),
             );
           },
         );
