@@ -65,7 +65,6 @@ class ServerOrdersSync {
             'ref': 'order-$customerPhone-${o.code}',
             'kind': 'ORDER_DEBIT',
             'amount': -o.total,
-            'currency': o.currency,
             'note': 'خصم قيمة الطلب',
           });
           // أجرة التوصيل تُخصم مرة واحدة مع أول طلب (قاعدة المحرك)
@@ -74,7 +73,6 @@ class ServerOrdersSync {
               'ref': 'order-fee-$customerPhone-${o.code}',
               'kind': 'DELIVERY_FEE',
               'amount': -o.deliveryFee,
-              'currency': o.currency,
               'note': 'أجرة التوصيل',
             });
           }
@@ -91,7 +89,6 @@ class ServerOrdersSync {
             'ref': 'cancel-$customerPhone-${o.code}',
             'kind': 'ORDER_REFUND',
             'amount': o.total + (i == 0 ? o.deliveryFee : 0),
-            'currency': o.currency,
             'note': 'استرداد بعد إلغاء العميل',
           });
         }
@@ -106,13 +103,12 @@ class ServerOrdersSync {
         'address': o.address,
         'deliveryMode': o.deliveryMode,
         'paymentMethod': o.paymentMethod,
-        'orderType': o.orderType,
-        'note': o.note,
         'total': o.total,
         'deliveryFee': o.deliveryFee,
-        'currency': o.currency,
         // v16.53.2 (مراجعة مستقلة #6): رمز تسليم الكابتن يصل للخادم —
         // بدله كان الظل المحلي يكتب 1234 فيفشل تحقق التسليم.
+        // v16.53.3 (بلاغ E2E الحي): عقد الخادم صارم — الحقول المسموحة فقط
+        // (deliveryPin مقبول الآن ويُخزَّن هاشاً لتحقق تسليم الكابتن)
         'deliveryPin': o.deliveryPin,
         'createdAt': o.createdAt,
         'items': items

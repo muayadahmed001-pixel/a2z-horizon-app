@@ -100,6 +100,11 @@ void main() {
         reason: 'مجموع القيود = المجموع الكلي المخصوم محلياً بالسالب');
     expect(journals.map((j) => j['ref']).toSet().length, journals.length, reason: 'مراجع فريدة');
     expect(journals.every((j) => j['amount'] is int), isTrue, reason: 'أعداد صحيحة بالهللة');
+    const allowed = {'code', 'storeName', 'storeExternalId', 'customerPhone', 'status', 'address',
+      'deliveryMode', 'paymentMethod', 'total', 'deliveryFee', 'items', 'createdAt', 'journal', 'deliveryPin'};
+    expect(debit.every((o) => o.keys.toSet().difference(allowed).isEmpty), isTrue,
+        reason: 'عقد الخادم الصارم: لا حقل غير معروف (بلاغ E2E — الخلل 1)');
+    expect(debit.every((o) => (o['journal'] as List).every((j) => (j as Map).keys.toSet().difference({'ref', 'kind', 'amount', 'note'}).isEmpty)), isTrue);
     expect(debit.every((o) => ((o['deliveryPin'] ?? '') as String).isNotEmpty), isTrue,
         reason: 'رمز تسليم الكابتن يصل للخادم (مراجعة #6)');
     expect(journals.every((j) => (j['ref'] as String).contains('777000211')), isTrue,
