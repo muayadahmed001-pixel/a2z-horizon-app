@@ -13,6 +13,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_lock.dart';
+import '../../core/network/api_client.dart';
+import '../../core/network/endpoints.dart';
 import '../../core/pay_pin.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -124,6 +126,36 @@ class _A2ZSecurityCenterState extends State<A2ZSecurityCenter> {
       toast(context, _pinOn ? 'تم تحديث رمز الدفع ✓' : 'تم تفعيل رمز الدفع ✓');
     }
     _refreshPin();
+  }
+
+  /// مسار «نسيت الرمز؟» (مراجعة مستقلة #7): حوار يطلب كلمة مرور الحساب،
+  /// يتحقق منها عبر مساري التحقق القائمين فقط (انظر PayPin.verifyAccountPassword
+  /// — مسار الدخول المحلي، ثم نداء الدخول الخادمي للحسابات السحابية بلا
+  /// كلمة محلية)، وعند نجاحه يُصفَّر الرمز (disableFor) ويُطلب من المستخدم
+  /// تعيينه من جديد. لا قفل دفع بلا مخرج بعد اليوم.
+  Future<void> _forgotPin() async {
+    final app = context.read<AppState>();
+    final phone = (app.me?.phone ?? '').trim();
+    if (phone.isEmpty) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => _ForgotPinDialog(
+        phone: phone,
+        verify: (pw) => PayPin.verifyAccountPassword(
+          phone,
+          pw,
+          localLogin: (ph, pass) => app.eng.login(ph, pass),
+          serverLogin: (body) => ApiClient.instance.post(Endpoints.login, data: body),
+        ),
+      ),
+    );
+    if (ok != true) return;
+    // إثبات الهوية نجح بكلمة المرور — صفّر الرمز: المخرج انفتح
+    await PayPin.disableFor(phone);
+    if (!mounted) return;
+    _refreshPin();
+    toast(context, 'أُعيد تعيين رمز الدفع — عيّن رمزاً جديداً لتفعيل الحماية');
   }
 
   Future<void> _submitPassword() async {
@@ -240,6 +272,17 @@ class _A2ZSecurityCenterState extends State<A2ZSecurityCenter> {
                 subtitle: 'تحقق من الرمز الحالي ثم اختر رمزاً جديداً أو أوقف الحماية',
                 onTap: _pinLoading ? null : _managePin,
               ),
+              // مراجعة مستقلة #7: مسار «نسيت الرمز؟» — مخرج لمن لا يعرف رمزه
+              // (ترحيل قديم وقع على حساب غير صاحبه مثلاً): إثبات هوية بكلمة
+              // مرور الحساب ثم تصفير الرمز. بدونه يبقى الحساب مقفولاً بلا حل —
+              // فتعطيل الرمز من ورقة الضبط يتطلب الرمز الحالي نفسه.
+              if (_pinOn && !_pinLoading)
+                A2ZSettingsTile(
+                  icon: Icons.lock_reset_rounded,
+                  title: 'نسيت الرمز؟',
+                  subtitle: 'أثبت هويتك بكلمة مرور حسابك لإلغاء هذا الرمز وتعيين رمز جديد',
+                  onTap: _forgotPin,
+                ),
             ],
           ),
 
@@ -510,6 +553,141 @@ class _PasswordFormCard extends StatelessWidget {
         onPressed: onToggle,
       ),
       onChanged: (_) => onChanged(),
+    );
+  }
+}
+
+/// حوار «نسيت الرمز؟» — إثبات هوية بكلمة مرور الحساب قبل تصفير رمز الدفع
+/// (مراجعة مستقلة #7). الحوار محمي بحارس تخمين مستقل (نطاق كلمة المرور —
+/// نفس النافذة المنزلقة: 5 محاولات خلال 10 دقائق ثم حظر 5 دقائق) كي لا
+/// يصبح هو ذاته باباً لقصف كلمة المرور على جهاز مفتوح.
+class _ForgotPinDialog extends StatefulWidget {
+  final String phone;
+  final Future<bool> Function(String password) verify;
+
+  const _ForgotPinDialog({required this.phone, required this.verify});
+
+  @override
+  State<_ForgotPinDialog> createState() => _ForgotPinDialogState();
+}
+
+class _ForgotPinDialogState extends State<_ForgotPinDialog> {
+  final _c = TextEditingController();
+  bool _obscure = true;
+  bool _busy = false;
+  String? _err;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    // حارس التخمين (نطاق كلمة المرور) — يُقرأ من التخزين الدائم لكل هاتف
+    final blockedUntil = await PayPin.blockedUntilFor(widget.phone, password: true);
+    if (!mounted) return;
+    if (blockedUntil != null) {
+      final mins = blockedUntil.difference(DateTime.now()).inMinutes + 1;
+      setState(() => _err = 'محاولات كثيرة خاطئة — أعد المحاولة بعد نحو $mins دقيقة');
+      return;
+    }
+    final pw = _c.text;
+    if (pw.isEmpty) {
+      setState(() => _err = 'أدخل كلمة مرور حسابك');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _err = null;
+    });
+    var ok = false;
+    try {
+      ok = await widget.verify(pw);
+    } catch (_) {
+      ok = false;
+    }
+    if (!mounted) return;
+    if (ok) {
+      await PayPin.clearFailedAttemptsFor(widget.phone, password: true);
+      if (!mounted) return;
+      Navigator.pop(context, true);
+      return;
+    }
+    final remaining = await PayPin.recordFailedAttemptFor(widget.phone, password: true);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _err = remaining <= 0
+          ? 'تم إيقاف المحاولات مؤقتاً لمدة 5 دقائق لحماية حسابك'
+          : 'كلمة المرور غير صحيحة — تبقى $remaining محاولات';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: Row(
+        children: [
+          Icon(Icons.lock_reset_rounded, color: cs.primary, size: 22),
+          const SizedBox(width: 8),
+          const Text('نسيت الرمز؟',
+              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900, fontSize: 16)),
+        ],
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'أدخل كلمة مرور حسابك (نفس كلمة الدخول) لإثبات هويتك — سيُمحى رمز الدفع الحالي وتعيّنه من جديد.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant, height: 1.6),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _c,
+            autofocus: true,
+            obscureText: _obscure,
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+              labelText: 'كلمة مرور الحساب',
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              errorText: _err,
+              errorMaxLines: 3,
+              suffixIcon: IconButton(
+                tooltip: _obscure ? 'إظهار' : 'إخفاء',
+                icon: Icon(
+                  _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                  size: 19,
+                ),
+                onPressed: () => setState(() => _obscure = !_obscure),
+              ),
+            ),
+          ),
+          if (_busy) ...[
+            const SizedBox(height: 12),
+            const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: const Text('إلغاء', style: TextStyle(fontWeight: FontWeight.w800)),
+        ),
+        FilledButton(
+          onPressed: _busy ? null : _submit,
+          child: const Text('إعادة تعيين الرمز',
+              style: TextStyle(fontFamily: 'A2Z', fontWeight: FontWeight.w900)),
+        ),
+      ],
     );
   }
 }

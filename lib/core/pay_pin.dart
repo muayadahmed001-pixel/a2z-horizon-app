@@ -5,6 +5,13 @@
 // يُخزَّن بصيغة SHA-256 في تفضيلات الجهاز ولا يُرسل للخادم أبداً.
 // v16.53.0 (إصلاح P0 — مصفوفة السيناريوهات): الرمز مربوط بكل حساب على حدة
 // (مفتاح لكل رقم هاتف) — رمز حساب لا يُقبل لحساب آخر على نفس الجهاز.
+// ثم أُغلق دينا أمنيين من مراجعة مستقلة (§§7-8):
+//  • #7 «نسيت الرمز؟»: إثبات هوية بكلمة مرور الحساب (مسارا التحقق
+//    القائمان: الدخول المحلي، ثم نداء الدخول الخادمي للحسابات السحابية
+//    التي ظلّها المحلي بلا كلمة) → disableFor — لا قفل دفع بلا مخرج.
+//  • #8 حارس التخمين: عداد دائم في التفضيلات لكل هاتف حساب بنافذة
+//    منزلقة (5 محاولات خلال 10 دقائق → حظر 5 دقائق) — لا يُصفَّر بإعادة
+//    تشغيل التطبيق ولا يحرق حساباً آخر (كان static في الذاكرة فقط).
 // ============================================================
 import 'dart:math';
 import 'package:crypto/crypto.dart';
@@ -13,6 +20,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/network/api_exception.dart';
+import '../data/models.dart' show OpResult;
 import '../state/app_state.dart';
 
 /// خدمة رمز الدفع — تفعيل/تعطيل/تحقق + نافذة إدخال موحّدة
@@ -20,8 +29,70 @@ class PayPin {
   static const String _kHashLegacy = 'a2z.pay_pin_hash';
   static const String _kEnabledLegacy = 'a2z.pay_pin_enabled';
   static const String _kSetAtLegacy = 'a2z.pay_pin_set_at';
-  static int _failedAttempts = 0;
-  static DateTime? _blockedUntil;
+  // ====== حارس التخمين (مراجعة مستقلة #8) — نافذة منزلقة دائمة ======
+  // كان العداد متغيرَي static في الذاكرة: يُصفَّران بإعادة تشغيل التطبيق
+  // (5 محاولات لكل إقلاع = قصف بلا حدود)، وحظر حساب واحد يحرق حساباً آخر
+  // على الجهاز (عداد مشترك). الآن (عدد المحاولات + آخر فشل + نهاية
+  // الحظر) مخزنة في التفضيلات لكل هاتف حساب — بنفس نمط مفاتيح الهاش —
+  // ونطاق [password] المستقل يحرس حوار «نسيت الرمز؟» كي لا يصبح هو ذاته
+  // باباً لقصف كلمة المرور.
+  static const int _kMaxAttempts = 5;
+  static const Duration _kFailWindow = Duration(minutes: 10);
+  static const Duration _kBlockDuration = Duration(minutes: 5);
+
+  static String _failCountKey(String phone, {bool password = false}) =>
+      password ? 'a2z.pay_pin_pw_fail_count_$phone' : 'a2z.pay_pin_fail_count_$phone';
+  static String _failLastKey(String phone, {bool password = false}) =>
+      password ? 'a2z.pay_pin_pw_fail_last_at_$phone' : 'a2z.pay_pin_fail_last_at_$phone';
+  static String _blockedUntilKey(String phone, {bool password = false}) =>
+      password ? 'a2z.pay_pin_pw_blocked_until_$phone' : 'a2z.pay_pin_blocked_until_$phone';
+
+  /// متى تنتهي فترة الحظر الحالية لهذا الهاتف؟ null = غير محظور.
+  /// تُقرأ من التخزين الدائم — لا ذاكرة عابرة تصفّرها إعادة التشغيل.
+  static Future<DateTime?> blockedUntilFor(String phone, {bool password = false}) async {
+    final ph = phone.trim();
+    if (ph.isEmpty) return null;
+    final p = await SharedPreferences.getInstance();
+    final iso = p.getString(_blockedUntilKey(ph, password: password));
+    if (iso == null || iso.isEmpty) return null;
+    final until = DateTime.tryParse(iso);
+    return (until != null && until.isAfter(DateTime.now())) ? until : null;
+  }
+
+  /// يسجل محاولة فاشلة ويعيد المحاولات المتبقية قبل الحظر (0 = صدر
+  /// الحظر الآن). المحاولات الأقدم من نافذة الـ10 دقائق لا تُحصى
+  /// (نافذة منزلقة)، والحالة تُكتب في التخزين الدائم لكل هاتف على حدة.
+  static Future<int> recordFailedAttemptFor(String phone, {bool password = false}) async {
+    final ph = phone.trim();
+    if (ph.isEmpty) return _kMaxAttempts; // مسارات الإنتاج لا تصل هنا بلا هاتف
+    final p = await SharedPreferences.getInstance();
+    final now = DateTime.now();
+    var count = p.getInt(_failCountKey(ph, password: password)) ?? 0;
+    final lastIso = p.getString(_failLastKey(ph, password: password));
+    final last = (lastIso == null || lastIso.isEmpty) ? null : DateTime.tryParse(lastIso);
+    if (last == null || now.difference(last) > _kFailWindow) count = 0; // النافذة انزلقت
+    count++;
+    if (count >= _kMaxAttempts) {
+      await p.setString(_blockedUntilKey(ph, password: password),
+          now.add(_kBlockDuration).toIso8601String());
+      await p.setInt(_failCountKey(ph, password: password), 0);
+      await p.remove(_failLastKey(ph, password: password));
+      return 0;
+    }
+    await p.setInt(_failCountKey(ph, password: password), count);
+    await p.setString(_failLastKey(ph, password: password), now.toIso8601String());
+    return _kMaxAttempts - count;
+  }
+
+  /// يمسح حالة الحارس لهذا الهاتف (بعد نجاح، أو عند تصفير الرمز نفسه).
+  static Future<void> clearFailedAttemptsFor(String phone, {bool password = false}) async {
+    final ph = phone.trim();
+    if (ph.isEmpty) return;
+    final p = await SharedPreferences.getInstance();
+    await p.remove(_failCountKey(ph, password: password));
+    await p.remove(_failLastKey(ph, password: password));
+    await p.remove(_blockedUntilKey(ph, password: password));
+  }
 
   static String hash(String pin) => sha256.convert(utf8.encode('a2z-pin:$pin')).toString();
 
@@ -80,6 +151,9 @@ class PayPin {
     final p = await SharedPreferences.getInstance();
     await p.remove(_hashKey(ph));
     await p.setBool(_enabledKey(ph), false);
+    // تصفير الرمز (ومنه مسار «نسيت الرمز؟» — مراجعة #7) يبدأ الحارس
+    // صفحة نظيفة: الرمز الجديد لا يرث حظر الرمز القديم
+    await clearFailedAttemptsFor(ph);
   }
 
   static Future<bool> verifyFor(String? phone, String pin) async {
@@ -100,13 +174,18 @@ class PayPin {
     return ok;
   }
 
-  /// نافذة إدخال الرمز — محمية بحد 5 محاولات مع حظر مؤقت لمنع التخمين
+  /// نافذة إدخال الرمز — محمية بحارس تخمين دائم (مراجعة مستقلة #8):
+  /// عداد لكل هاتف حساب في التفضيلات — 5 محاولات خلال 10 دقائق → حظر
+  /// 5 دقائق. لا يُصفَّر بإعادة تشغيل التطبيق (كان static سابقاً: 5 محاولات
+  /// لكل إقلاع = قصف)، ولا يحرق الحظر حساباً آخر (كان عداداً مشتركاً).
   static Future<bool> prompt(BuildContext context, {String? reason, bool cancellable = true, String? phone}) async {
-    final ph = phone ?? _sessionPhone(context);
-    if ((ph ?? '').trim().isEmpty) return true; // لا حساب جلسة → لا رمز يُطلب
+    final ph = (phone ?? _sessionPhone(context) ?? '').trim();
+    if (ph.isEmpty) return true; // لا حساب جلسة → لا رمز يُطلب
     while (true) {
-      if (_blockedUntil != null && _blockedUntil!.isAfter(DateTime.now())) {
-        final remainingMins = _blockedUntil!.difference(DateTime.now()).inMinutes + 1;
+      final blockedUntil = await blockedUntilFor(ph);
+      if (blockedUntil != null) {
+        final remainingMins = blockedUntil.difference(DateTime.now()).inMinutes + 1;
+        if (!context.mounted) return false;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('محاولات خاطئة متكررة — الحساب محمي مؤقتاً لمدة $remainingMins دقيقة'),
@@ -127,14 +206,11 @@ class PayPin {
       );
       if (entered == null) return false;
       if (await verifyFor(ph, entered)) {
-        _failedAttempts = 0;
-        _blockedUntil = null;
+        await clearFailedAttemptsFor(ph);
         return true;
       }
-      _failedAttempts++;
-      if (_failedAttempts >= 5) {
-        _blockedUntil = DateTime.now().add(const Duration(minutes: 5));
-        _failedAttempts = 0;
+      final remaining = await recordFailedAttemptFor(ph);
+      if (remaining <= 0) {
         if (!context.mounted) return false;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -147,10 +223,51 @@ class PayPin {
       if (!context.mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('رمز الدفع غير صحيح — تبقى ${5 - _failedAttempts} محاولات'),
+          content: Text('رمز الدفع غير صحيح — تبقى $remaining محاولات'),
           backgroundColor: const Color(0xFFB91C1C),
         ),
       );
+    }
+  }
+
+  /// إثبات هوية صاحب الحساب بكلمة مروره — مسار «نسيت الرمز؟» (مراجعة #7).
+  /// دخول كامل بكلمة المرور = إثبات هوية أقوى من رمز محلي؛ والتحقق يجري
+  /// عبر المسارين القائمين فقط (لا تشفير جديد ولا تخزين لكلمة المرور):
+  ///  1) المحلي: مسار الدخول المحلي القائم (Engine.login — مقارنة هاش
+  ///     كلمة المرور على صف المستخدم). نجاحه، أو needsOtp (الكلمة طابقت
+  ///     قبل فحص توثيق الهاتف)، يعني أن الهوية ثبتت.
+  ///  2) الخادم: نداء الدخول نفسه (POST /auth/login) عند رفض المحلي —
+  ///     للحسابات السحابية التي يُنشئ جسرها المحلي (bridge) ظلاً بكلمة
+  ///     فارغة فلا يمكن للمحلي التحقق منها أبداً. نداء واحد للتحقق فقط:
+  ///     التوكن العائد لا يُحفظ (لا أثر على الجلسة الحالية)، ومعترض 401
+  ///     يستثني مسارات الدخول فلا تُقطع الجلسة عند كلمة خاطئة.
+  /// رفض المسارين (أو انقطاع الشبكة) = فشل إثبات الهوية — لا تحقق مزيّف.
+  /// [localLogin] و[serverLogin] يُوصَّلان من المستدعي بالمسارات الحقيقية
+  /// (مركز الأمان) ويمكن حقنهما ببدائل في الاختبارات.
+  static Future<bool> verifyAccountPassword(
+    String phone,
+    String password, {
+    required Future<OpResult> Function(String phone, String password) localLogin,
+    required Future<Map<String, dynamic>> Function(Map<String, dynamic> body) serverLogin,
+  }) async {
+    final ph = phone.trim();
+    if (ph.isEmpty || password.isEmpty) return false;
+    // 1) المسار المحلي القائم — مسار الدخول المحلي
+    try {
+      final local = await localLogin(ph, password);
+      if (local.ok) return true;
+      if (local.data['needsOtp'] == true) return true; // المطابقة نجحت قبل فحص التوثيق
+    } catch (_) {
+      // تعذّر المحرك المحلي — الخادم يقرر
+    }
+    // 2) مسار الخادم القائم — نداء الدخول (تحقق فقط، بلا أثر جانبي)
+    try {
+      final res = await serverLogin({'identifier': ph, 'password': password});
+      return res['ok'] == true;
+    } on ApiException {
+      return false; // رفض صريح (كلمة خاطئة / حصر معدل) أو انقطاع شبكة
+    } catch (_) {
+      return false;
     }
   }
 
