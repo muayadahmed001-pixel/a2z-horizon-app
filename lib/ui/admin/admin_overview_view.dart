@@ -9,12 +9,91 @@ import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../data/api/admin_gov_api.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import '../design/a2z_feedback.dart';
 import '../design/a2z_responsive.dart';
 import 'admin_kyc_view.dart';
+
+/// merge(v16.53.1): تحويل استجابة GET /admin/overview الكاملة لنموذج العرض —
+/// تغطية main الخادمية (الفحوص الثمانية + آخر القيود + حالة التوقف تُقرأ من
+/// الخادم أيضاً لا من قاعدة الجهاز). تُطبَّق على الاستجابة الخام التي يجلبها
+/// AppState.fetchAdminOverview (كاش ~30 ث + صمت عند 403/404 — بنية فرعنا) بدل
+/// طلب مباشر ثانٍ، وتُدمج فوق بيانات الجهاز في _mergeServerOverview أدناه.
+AdminOverviewData _mapServerOverview(Map<String, dynamic> res) {
+  final kycRaw = serverMap(res['kyc']) ?? const <String, dynamic>{};
+  final kyc = <String, int>{
+    for (final e in kycRaw.entries) e.key: serverInt(e.value),
+  };
+  final entries = serverRows(res['recentEntries']);
+  final lastEntry = serverMap(res['lastEntry']);
+  JournalEntry mapEntry(Map<String, dynamic> e) => JournalEntry(
+      id: 0,
+      code: serverText(e, 'entryNumber'),
+      opType: serverText(e, 'operation'),
+      note: serverText(e, 'description'),
+      currency: serverText(e, 'currencyFrom'),
+      amount: ((double.tryParse(serverTextOf(e['amountFrom'])) ?? 0) * 100).round(),
+      actorId: null,
+      refType: null,
+      refId: null,
+      createdAt: serverDate(e['createdAt']));
+
+  return AdminOverviewData(
+    usersTotal: serverInt(res['usersTotal']),
+    usersNewToday: serverInt(res['usersNewToday']),
+    kyc: kyc,
+    storesTotal: serverInt(res['storesTotal']),
+    storesActive: serverInt(res['storesActive']),
+    ordersToday: serverInt(res['ordersToday']),
+    ordersTotal: serverInt(res['ordersTotal']),
+    entriesToday: serverInt(res['entriesToday']),
+    entriesTotal: serverInt(res['entriesTotal']),
+    todayVolumeUsd: double.tryParse(serverTextOf(res['todayVolumeUsd'])) ?? 0,
+    lastEntry: lastEntry == null ? null : mapEntry(lastEntry),
+    recentEntries: entries.map((e) => mapEntry(e)).toList(),
+    checks: serverRows(res['checks'])
+        .map((c) => AdminCheck(
+              id: serverInt(c['id']),
+              name: serverText(c, 'name'),
+              passed: serverBool(c['passed']),
+              details: serverText(c, 'details'),
+            ))
+        .toList(),
+    systemHalted: serverBool(res['systemHalted']),
+    haltReason: res['haltReason']?.toString(),
+  );
+}
+
+/// دمج الخادم فوق الجهاز لمركز القيادة:
+///  - res == null (أوفلاين/403/404) أو استجابة بلا الأركان → بيانات الجهاز كما هي.
+///  - استجابة صالحة → بطاقات الأرقام بالتحليل الدفاعي المجرب (parseAdminOverviewServerKpis)
+///    والقوائم وحالة التوقف من الخادم (تغطية main)، وما لم يبعده الخادم يُسدّ من الجهاز.
+AdminOverviewData _mergeServerOverview(AdminOverviewData local, Map<String, dynamic>? res) {
+  final kpis = parseAdminOverviewServerKpis(res);
+  final base = applyServerOverviewKpis(local, kpis);
+  if (res == null || kpis == null) return base;
+  final full = _mapServerOverview(res);
+  return AdminOverviewData(
+    usersTotal: base.usersTotal,
+    usersNewToday: base.usersNewToday,
+    kyc: base.kyc,
+    storesTotal: base.storesTotal,
+    storesActive: base.storesActive,
+    ordersToday: base.ordersToday,
+    ordersTotal: base.ordersTotal,
+    entriesToday: base.entriesToday,
+    entriesTotal: base.entriesTotal,
+    todayVolumeUsd: base.todayVolumeUsd,
+    lastEntry: full.lastEntry ?? base.lastEntry,
+    recentEntries: full.recentEntries.isNotEmpty ? full.recentEntries : base.recentEntries,
+    checks: full.checks.isNotEmpty ? full.checks : base.checks,
+    systemHalted: res.containsKey('systemHalted') ? full.systemHalted : base.systemHalted,
+    haltReason: res.containsKey('haltReason') ? full.haltReason : base.haltReason,
+  );
+}
 
 class AdminOverviewView extends StatefulWidget {
   final ValueChanged<int> onNavigateTab;
@@ -61,15 +140,19 @@ class _AdminOverviewViewState extends State<AdminOverviewView> {
     // يجب التحقق من الخادم»): بطاقات الأرقام (مستخدمون/متاجر/طلبات/قيود +
     // مجموعات KYC وحجم اليوم) من GET /admin/overview عند الاتصال، وأرقام
     // قاعدة الجهاز احتياطاً عند غيابه (أوفلاين/403/404 → null من الجلب).
-    // حدود الدورة (دين موثق): القوائم والتنقل التفصيلي (آخر القيود، الفحوص
-    // الثمانية، حالة التوقف) تبقى من قاعدة الجهاز — ترحيلها للخادم دورة
-    // منفصلة (الشرح في app_state.dart فوق parseAdminOverviewServerKpis).
+    // merge(v16.53.1): دين «القوائم من الجهاز فقط» سُدد بدمج main — آخر القيود
+    // والفحوص الثمانية وحالة التوقف تُقرأ من الخادم أيضاً (_mergeServerOverview)
+    // وما لم يبعده الخادم يُسدّ من قاعدة الجهاز.
     return A2ZMemoFuture<AdminOverviewLoad>(
       reloadToken: _reloadToken,
       loader: () async {
         final local = await app.repo.adminOverview();
-        final server = parseAdminOverviewServerKpis(await app.fetchAdminOverview());
-        return (data: applyServerOverviewKpis(local, server), kpisFromServer: server != null);
+        // merge(v16.53.1): نفس طلب /admin/overview (كاش فرعنا) يغذي الآن بطاقات الأرقام
+        // (فرعنا) والقوائم وحالة التوقف (تغطية main) معاً — بلا طلب ثانٍ ولا سقوط
+        // اللوحة عند غياب الخادم: الجهاز هو الاحتياط
+        final raw = await app.fetchAdminOverview();
+        final data = _mergeServerOverview(local, raw);
+        return (data: data, kpisFromServer: parseAdminOverviewServerKpis(raw) != null);
       },
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {

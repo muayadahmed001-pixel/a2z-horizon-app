@@ -22,6 +22,7 @@ import '../common/widgets.dart';
 import '../design/a2z_design.dart' hide A2ZAppBar;
 import '../design/a2z_responsive.dart';
 import 'customer_checkout_view.dart';
+import 'server_market_view.dart';
 import 'customer_order_tracking_view.dart';
 import 'product_motion.dart';
 import 'customer_store_details_view.dart';
@@ -843,10 +844,14 @@ class _MarketScreenState extends State<MarketScreen> {
               _buildTopGoldBar(app, me, stores),
               const SizedBox(height: 12),
 
-              // 2. مساحة إعلانية أعلى السوق (بث حي من حملات الإعلانات النشطة)
+              // 2. مساحة العروض والإعلانات أعلى السوق (بث حي من حملات
+              //    الإعلانات النشطة، وعند غيابها تُعرض العروض الترويجية الحية)
+              // v16.50 (طلب العميل): هذا المكان مخصص للعروض والإعلانات حصراً —
+              // دخول «المتاجر المتصلة» انتقل إلى شريط الأدوات أعلاه.
               _AdBannerCarousel(
                 key: _adBannerKey,
                 stores: stores,
+                offers: offers.where((o) => o.liveNow).take(10).toList(),
                 onOpenStore: _openStoreDetails,
               ),
 
@@ -1027,6 +1032,19 @@ class _MarketScreenState extends State<MarketScreen> {
               active: hasCustomFilter,
               onTap: () => _openFilterSheet(app),
             ),
+            // v16.50: دخول المتاجر المتصلة (متاجر الخادم) — نُقل من مساحة
+            // العروض والإعلانات إلى شريط الأدوات بطلب العميل الصريح
+            if (app.hasServerSession) ...[
+              _vDivider(),
+              _marketToolPill(
+                icon: Icons.cloud_done_rounded,
+                label: 'المتاجر المتصلة',
+                active: false,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const ServerMarketView()),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -2614,23 +2632,29 @@ class _MarketScreenState extends State<MarketScreen> {
                     ),
                     if (o.deliveryPin.isNotEmpty) ...[
                       const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: A2Z.warnSoftOf(context),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          'PIN: ${o.deliveryPin}',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 11,
-                            color: A2Z.warnOf(context),
+                      // إصلاح CI (C3): شارة غير مقيدة داخل Row مع Expanded كانت
+                      // تدفع 56px خارج العرض على الشاشات الضيقة — Flexible + قص.
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
                           ),
-                          textDirection: TextDirection.ltr,
+                          decoration: BoxDecoration(
+                            color: A2Z.warnSoftOf(context),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'PIN: ${o.deliveryPin}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 11,
+                              color: A2Z.warnOf(context),
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -4517,10 +4541,12 @@ class _DraggableChatBubbleState extends State<_DraggableChatBubble> {
 
 class _AdBannerCarousel extends StatefulWidget {
   final List<Store> stores;
+  final List<MerchantOffer> offers;
   final void Function(Store store) onOpenStore;
   const _AdBannerCarousel({
     super.key,
     required this.stores,
+    required this.offers,
     required this.onOpenStore,
   });
 
@@ -4569,10 +4595,42 @@ class _AdBannerCarouselState extends State<_AdBannerCarousel> {
           .toList();
       ads = await app.repo.liveAds(cities: marketCities, limit: 10);
     } catch (_) {}
+    // v16.50: لا إعلانات نشطة؟ المساحة تعرض العروض الترويجية الحية بدل الفراغ
+    if (ads.isEmpty) {
+      ads = widget.offers.map(_offerSlide).toList();
+    }
     if (!mounted) return;
     setState(() => _ads = ads);
     if (_ads.isNotEmpty) _trackViewForIndex(0);
     _startRotator();
+  }
+
+  /// تحويل عرض ترويجي حي إلى شريحة بانر بنفس بنية الإعلان.
+  Map<String, Object?> _offerSlide(MerchantOffer o) {
+    Store? store;
+    for (final s in widget.stores) {
+      if (s.id == o.storeId) {
+        store = s;
+        break;
+      }
+    }
+    return <String, Object?>{
+      'id': null, // عرض ترويجي لا إعلان — بلا تتبع مشاهدات مدفوعة
+      'isOffer': true,
+      'storeId': o.storeId,
+      'storeName': 'عرض ترويجي من ${store?.name ?? 'متجر السوق'}',
+      'storeOpen': (store?.isOpen ?? 1) == 1,
+      'title': o.title,
+      'body': o.desc.isNotEmpty
+          ? o.desc
+          : (o.discountPercent > 0 ? 'خصم ${o.discountPercent}% لفترة محدودة' : 'سعر خاص لفترة محدودة'),
+      'badgeText': o.badgeText,
+      'discountPercent': o.discountPercent,
+      'scopeType': 'OFFER',
+      'scopeName': o.daysLeft > 0 ? 'ينتهي بعد ${o.daysLeft} يوم' : 'لفترة محدودة',
+      'mediaPath': '',
+      'mediaKind': 'image',
+    };
   }
 
   void _startRotator() {
@@ -4667,6 +4725,7 @@ class _AdBannerSlide extends StatelessWidget {
   Widget _visual(BuildContext context, {double size = 54}) {
     final mediaPath = (ad['mediaPath'] ?? '').toString().trim();
     final isVideo = (ad['mediaKind'] ?? 'image').toString() == 'video';
+    final isOffer = ad['isOffer'] == true;
     Widget? img;
     if (!isVideo && mediaPath.isNotEmpty) {
       if (mediaPath.startsWith('data:')) {
@@ -4720,7 +4779,9 @@ class _AdBannerSlide extends StatelessWidget {
             ),
             alignment: Alignment.center,
             child: Icon(
-              isVideo ? Icons.play_circle_fill_rounded : Icons.campaign_rounded,
+              isOffer
+                  ? Icons.local_offer_rounded
+                  : (isVideo ? Icons.play_circle_fill_rounded : Icons.campaign_rounded),
               size: size * 0.48,
               color: Colors.white,
             ),
@@ -4818,7 +4879,7 @@ class _AdBannerSlide extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${_scopeLabel()} • ${isVideo ? 'مقطع فيديو ترويجي' : 'حملة إعلانية'}',
+                          '${_scopeLabel()} • ${ad['isOffer'] == true ? 'عرض ترويجي حصري من المتجر' : (isVideo ? 'مقطع فيديو ترويجي' : 'حملة إعلانية')}',
                           style: TextStyle(
                             color: A2Z.ink3Of(ctx),
                             fontSize: 11,
@@ -4890,6 +4951,7 @@ class _AdBannerSlide extends StatelessWidget {
     final storeName = (ad['storeName'] ?? 'متجر').toString();
     final storeOpen = ad['storeOpen'] == 1 || ad['storeOpen'] == true;
     final isVideo = (ad['mediaKind'] ?? 'image').toString() == 'video';
+    final isOffer = ad['isOffer'] == true;
     final title = (ad['title'] ?? '').toString();
     final body = (ad['body'] ?? '').toString();
     Store? store;
@@ -4954,14 +5016,19 @@ class _AdBannerSlide extends StatelessWidget {
                       ),
                       const SizedBox(width: 5),
                       _chip(
-                        isVideo ? 'فيديو ممول' : 'إعلان ممول',
+                        isOffer
+                            ? 'عرض ترويجي'
+                            : (isVideo ? 'فيديو ممول' : 'إعلان ممول'),
                         // v16.39 (بلاغ العميل): شارة «ممول» بذهب الهوية الرسمي —
                         // كانت كهرمانية دخيلة (0x33F59E0B/0xFFFDE68A) لا تنتمي
                         // إلى قاعدة الهوية؛ الذهبي A2Z.gold هو لون التمييز المدفوع
                         // في الهوية الأصلية (Next.js) بنمط الشفافية نفسه (0x33)
                         // المعتمد في شارة «مفتوح» المجاورة.
-                        bg: A2Z.gold.withValues(alpha: 0.2),
-                        fg: A2Z.goldLight,
+                        // v16.50: العرض الترويجي بشارة خضراء مميزة.
+                        bg: isOffer
+                            ? const Color(0x330F9D58)
+                            : A2Z.gold.withValues(alpha: 0.2),
+                        fg: isOffer ? const Color(0xFFA7F3BA) : A2Z.goldLight,
                       ),
                     ],
                   ),
@@ -5021,3 +5088,4 @@ class _AdBannerSlide extends StatelessWidget {
     );
   }
 }
+

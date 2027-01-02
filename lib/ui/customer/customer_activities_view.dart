@@ -69,7 +69,11 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
     final hasMerchantAccess =
         app.availablePortals.contains('merchant') ||
         app.availablePortals.contains('pos') ||
-        app.availablePortals.contains('driver');
+        app.availablePortals.contains('driver') ||
+        // v16.52: صاحب شبكة الواي فاي ومدير شركة التوصيل — بطاقة الدخول
+        // تظهر لهما مثل التاجر بالضبط
+        app.availablePortals.contains('network') ||
+        app.availablePortals.contains('delivery');
 
     return RefreshIndicator(
       onRefresh: () async => _reload(),
@@ -137,6 +141,9 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
             // ===== (طلب العميل 02/01) بطاقات الانضمام الأربع تتصدر الصفحة =====
             // كانت آخر الذيل بعد سجل الحركات — الآن قبل «طلباتي والتوصيل»
             // وبقية الأقسام، وسلوكها ديناميكي وفق أدوار المستخدم وتسجيلاته.
+            // merge(v16.53.1): أبقينا ترتيب فرعنا وبنيته (ListView.builder وبطاقة دخول
+            // ديناميكية تحلّ محل بطاقة «نشاط تجاري فعّال» أسفل الصفحة التي أبقاها main)،
+            // ونقلنا منطق main v16.52: أصحاب لوحتي الشبكة/التوصيل يدخلون من البطاقة نفسها.
             Row(
               children: [
                 Expanded(
@@ -168,6 +175,14 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                             } else if (app.availablePortals
                                 .contains('driver')) {
                               app.setPortal('driver');
+                            } else if (app.availablePortals
+                                .contains('network')) {
+                              // v16.52 (main): لوحة شبكة الواي فاي — مثل التاجر بالضبط
+                              app.setPortal('network');
+                            } else if (app.availablePortals
+                                .contains('delivery')) {
+                              // v16.52 (main): لوحة شركة التوصيل — مثل التاجر بالضبط
+                              app.setPortal('delivery');
                             }
                           }
                         : () => _openJoinFlow(context),
@@ -178,7 +193,8 @@ class _CustomerActivitiesViewState extends State<CustomerActivitiesView> {
                   child: _ActionCard(
                     icon: Icons.badge_rounded,
                     title: 'دخول الفريق',
-                    sub: 'كاشير • كابتن • مشرف',
+                    // v16.52 (main): فريق شركة التوصيل دخول مستقل — نُبقي تسمية main الأكمل
+                    sub: 'كاشير • كابتن • مشرف • فريق شركة التوصيل',
                     badge: 'طاقم العمل',
                     iconColor: A2Z.primaryOf(context),
                     bgColor: A2Z.primaryOf(context).withValues(alpha: 0.10),

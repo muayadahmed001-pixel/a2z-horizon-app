@@ -345,14 +345,20 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
           final stores = snap.data![0] as List<Store>;
           final allOrders = snap.data![1] as List<Order>;
 
-          final activeStore = _selectedStoreId != null
-              ? stores.firstWhere((s) => s.id == _selectedStoreId, orElse: () => stores.first)
-              : (stores.isNotEmpty ? stores.first : null);
+          // لا تستدعِ stores.first عندما يعيد الخادم قائمة فارغة؛ احتفظ
+          // بسجل الشاشة الممرر إن وجد واعرض حالة فارغة بدلاً من انهيار البوابة.
+          final Store? activeStore = stores.isEmpty
+              ? widget.store
+              : (_selectedStoreId != null
+                  ? stores.where((s) => s.id == _selectedStoreId).firstOrNull ?? stores.first
+                  : stores.first);
           if (activeStore != null && _syncedStoreId != activeStore.id) {
             _syncedStoreId = activeStore.id;
             _supportsMerchantDelivery = activeStore.supportsMerchantDelivery;
             _supportsPlatformDelivery = activeStore.supportsPlatformDelivery;
-            _deliveryRadiusKm = activeStore.deliveryRadiusKm.toDouble().clamp(3.0, 50.0);
+            _deliveryRadiusKm = activeStore.deliveryRadiusKm <= 0
+                ? 15.0
+                : activeStore.deliveryRadiusKm.toDouble().clamp(3.0, 50.0);
             _minFreeCtrl.text = (activeStore.minFreeDelivery ~/ 100).toString();
             _loadZones();
           }
@@ -616,7 +622,12 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'داخل نطاق ${_deliveryRadiusKm.toStringAsFixed(0)} كم يغطيه أسطول المتجر عند التفعيل، والطلبات متعددة المتاجر تُوجّه لمكاتب المنصة المعتمدة.',
+                              // إصلاح CI: activeStore nullable — نقرأ النطاق من
+                              // الحقل المتزامن مع الخادم (يُحدَّث في build عند
+                              // وجود activeStore) بدل قراءة المتغير المعلن nullable.
+                              (activeStore == null || activeStore.deliveryRadiusKm <= 0)
+                                  ? 'لم يُحدد نطاق التغطية بعد — حدده أدناه وسجّل موقع الفرع أولاً قبل تفعيل توصيل المتجر'
+                                  : 'داخل نطاق ${_deliveryRadiusKm.toStringAsFixed(0)} كم يغطيه أسطول المتجر عند التفعيل، والطلبات متعددة المتاجر تُوجّه لمكاتب المنصة المعتمدة.',
                               style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700),
                             ),
                           ),
@@ -676,9 +687,8 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                                   final amountVal = int.tryParse(_minFreeCtrl.text.trim()) ?? 0;
                                   final amountCents = amountVal * 100;
                                   setState(() => _isSavingSettings = true);
-                                  await app.repo.updateStoreDelivery(
-                                    ownerId: me.id,
-                                    storeId: activeStore.id,
+                                  final result = await app.updateRemoteStoreDeliverySettings(
+                                    store: activeStore,
                                     minFreeDelivery: amountCents,
                                     supportsMerchantDelivery: _supportsMerchantDelivery,
                                     supportsPlatformDelivery: _supportsPlatformDelivery,
@@ -686,8 +696,8 @@ class _MerchantDeliveryManagementViewState extends State<MerchantDeliveryManagem
                                   );
                                   if (!context.mounted) return;
                                   setState(() => _isSavingSettings = false);
-                                  toast(context, 'تم حفظ إعدادات التوصيل والنطاق بنجاح');
-                                  app.bump();
+                                  toast(context, result.message, error: !result.ok);
+                                  if (result.ok) app.bump();
                                 },
                           icon: _isSavingSettings
                               ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))

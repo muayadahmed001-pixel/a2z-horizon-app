@@ -22,6 +22,7 @@ import 'customer_market.dart';
 import 'customer_wallet_pages.dart';
 // v16.21 (واجهات العميل): صفحة القسائم — مدخل «قسائمي 🎁» من شبكة الخدمات
 import 'vouchers_page.dart';
+import 'customer_more_services_view.dart';
 import 'customer_services_view.dart';
 import 'customer_settings_view.dart';
 import 'customer_topup_hub_view.dart';
@@ -30,6 +31,9 @@ import 'agent_request_sheets.dart';
 import 'customer_exchange_gift_view.dart';
 // v16.9.13 (REQ العميل): العملة المطفاة من «تفعيل العملات الرئيسية» لا تظهر في بطاقة الرئيسية
 import '../../core/wallet_currency_prefs.dart';
+// v16.49 (تغطية الخادم الكاملة): واجهات العميل الخادمية — فواتير/عائلة/دوري/تقسيم/ضمان/نزاعات/نقدي/جلسات/إيداع/صرف/محادثة/قسائم
+// v16.49: مساحات عمل المزودين (أصحاب الشبكات وشركات التوصيل) + شراء بطاقات الواي فاي
+// v16.49: إعلانات السوق الحية + أقسام المتاجر (بيانات الخادم)
 
 class CustomerPortal extends StatefulWidget {
   const CustomerPortal({super.key});
@@ -136,18 +140,20 @@ class _CustomerPortalState extends State<CustomerPortal> {
     }
 
     final screens = [
+      // v16.50 (طلب العميل): «انضم بنشاطك / دخول الفريق / سجل شبكة واي فاي /
+      // شركة التوصيل» أولاً — صفحة الأنشطة هي الأولى والرئيسية بعدها
+      CustomerActivitiesScreen(onOpenMarket: () => _goTab(2)),
       _CustomerHomeTab(
-        onOpenMarket: () => _goTab(1),
-        onOpenActivities: () => _goTab(2),
+        onOpenMarket: () => _goTab(2),
+        onOpenActivities: () => _goTab(0),
         onOpenMore: () {
           final nav = Navigator.of(context);
           if (nav.canPop()) nav.pop(); // أغلق صفحة «المزيد» إن كانت مفتوحة
-          _goTab(1); // ثم افتح تبويب السوق
+          _goTab(2); // ثم افتح تبويب السوق
         },
       ),
       // v16.9.11: شريط السوق الموحد داخل شاشته — التنقل بالسحب يمين/يسار
       const MarketScreen(),
-      CustomerActivitiesScreen(onOpenMarket: () => _goTab(1)),
     ];
 
     // v16.9.11 (REQ العميل): الشريط السفلي لكل واجهة الخاص بها وبنفس التصميم
@@ -160,7 +166,11 @@ class _CustomerPortalState extends State<CustomerPortal> {
     final hasBusinessAccess =
         app.availablePortals.contains('merchant') ||
         app.availablePortals.contains('pos') ||
-        app.availablePortals.contains('driver');
+        app.availablePortals.contains('driver') ||
+        // v16.52: صاحب شبكة الواي فاي ومدير شركة التوصيل يدخلان لوحتيهما
+        // من «دخول نشاطك» بنفس طريقة التاجر بالضبط
+        app.availablePortals.contains('network') ||
+        app.availablePortals.contains('delivery');
     // v16.19 (تدقيق التشغيل الفعلي): زر/إيماءة الرجوع في تبويبَي السوق
     // والأنشطة كان يُخرج من التطبيق بدل العودة إلى الرئيسية — شريط الأنشطة
     // بلا زر «الرئيسية»، فلا يعود المستخدم إلا بالسحب. الآن الرجوع إلى
@@ -204,50 +214,10 @@ class _CustomerPortalState extends State<CustomerPortal> {
         ),
         bottomNavigationBar: switch (_currentTab) {
           // السوق: شريطه الخاص داخل شاشته (بنفس التصميم الموحد) — بلا شريط تحته
-          1 => null,
-          // الأنشطة: شريط إجراءاتها بنفس التصميم الموحد — بلا مؤشر تحديد
-          2 => A2ZScreenBar(
-            items: const [
-              PremiumNavDestination(
-                icon: Icons.receipt_long_outlined,
-                activeIcon: Icons.receipt_long_rounded,
-                label: 'السجل المالي',
-              ),
-              PremiumNavDestination(
-                icon: Icons.toll_outlined,
-                activeIcon: Icons.toll_rounded,
-                label: 'المعادن',
-              ),
-              PremiumNavDestination(
-                icon: Icons.emoji_events_outlined,
-                activeIcon: Icons.emoji_events_rounded,
-                label: 'المكافآت',
-              ),
-              PremiumNavDestination(
-                icon: Icons.person_outline_rounded,
-                activeIcon: Icons.person_rounded,
-                label: 'حسابي',
-              ),
-            ],
-            actions: [
-              () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const LedgerPage()),
-              ),
-              () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const MetalsPage()),
-              ),
-              () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const RewardsPage()),
-              ),
-              () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const AccountPage()),
-              ),
-            ],
-          ),
+          2 => null,
+          // v16.52 (طلب العميل): الشريط السفلي الموحد في كل الصفحات كما كان —
+          // زر الأنشطة ومحتوياتها (انضم بنشاطك/دخول الفريق/شبكة واي فاي/شركة
+          // توصيل) أعلى صفحة الأنشطة نفسها، لا في شريط التنقل
           // الرئيسية: شريط التنقل الموحد بأربعة أزرار — الرابع اختصار النشاط
           // (انضم بنشاطك/دخول نشاطك) وحُذف شريط الأدوات القديم فوقه
           _ => A2ZBottomNav(
@@ -261,14 +231,20 @@ class _CustomerPortalState extends State<CustomerPortal> {
                 ? Icons.store_mall_directory_rounded
                 : Icons.storefront_rounded,
             onActivityTap: () {
-              // اختصار النشاط: مع الأدوار → دخول النشاط (تاجر/نقطة بيع/مندوب)
-              // بلا أدوار → تدفق الانضمام بنشاط تجاري
+              // اختصار النشاط: مع الأدوار → دخول النشاط (تاجر/نقطة بيع/مندوب
+              // /شبكة واي فاي/شركة توصيل) — بلا أدوار → تدفق الانضمام بنشاط تجاري
               if (app.availablePortals.contains('merchant')) {
                 app.setPortal('merchant');
               } else if (app.availablePortals.contains('pos')) {
                 app.setPortal('pos');
               } else if (app.availablePortals.contains('driver')) {
                 app.setPortal('driver');
+              } else if (app.availablePortals.contains('network')) {
+                // v16.52: لوحة شبكة الواي فاي — مثل طريقة التاجر بالضبط
+                app.setPortal('network');
+              } else if (app.availablePortals.contains('delivery')) {
+                // v16.52: لوحة شركة التوصيل — مثل طريقة التاجر بالضبط
+                app.setPortal('delivery');
               } else {
                 JoinFlowSheet.show(context);
               }
@@ -1121,7 +1097,19 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                         ),
                       ),
                       // v16.5 (REQ العميل): حُذفت «شحن عبر وكيل» (علامة X) — مكررة
-                      // مع زر تغذية الحساب في البطاقة أعلاه وصفحة المزيد
+                      // مع زر تغذية الحساب في البطاقة أعلاه وصفحة المكثر
+                      // v16.52 (طلب العميل): الرئيسية للأساسيات فقط —
+                      // الخدمات الخادمية الإضافية كلها في شاشة «مزيد من الخدمات»
+                      _ServiceBox(
+                        icon: Icons.apps_rounded,
+                        label: 'مزيد من الخدمات',
+                        sub: 'خدمات المنصة الكاملة',
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const CustomerMoreServicesView()),
+                        ),
+                      ),
                     ],
                   );
                 },

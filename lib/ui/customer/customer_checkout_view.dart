@@ -5,9 +5,11 @@
 // ============================================================
 
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
+import '../../data/engine_orders.dart' as eo;
 import '../../core/wallet_currency_prefs.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -404,6 +406,77 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
     }
   }
 
+  /// v16.50 (طلب العميل): مصغّرة صورة المنتج لبند السلة — أولوية لصورة
+  /// الخيار المحدد ثم صور المنتج (الرئيسية ثم الملتقطة) ثم إيموجي المنتج.
+  Widget? _cartProductThumb(BuildContext context, Map<String, Object?> it) {
+    final variantImage = (it['variantImage'] as String?) ?? '';
+    final productImage = (it['productImage'] as String?) ?? '';
+    String src = variantImage;
+    if (src.isEmpty) {
+      final imagesJson = (it['productImagesJson'] as String?) ?? '';
+      if (imagesJson.trim().isNotEmpty) {
+        try {
+          final list = (jsonDecode(imagesJson) as List).cast<String>();
+          if (list.isNotEmpty) src = list.first;
+        } catch (_) {}
+      }
+    }
+    if (src.isEmpty) src = productImage;
+
+    const size = 46.0;
+    Widget? img;
+    if (src.startsWith('data:')) {
+      try {
+        final b64 = src.substring(src.indexOf(',') + 1);
+        img = Image.memory(
+          base64Decode(b64),
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        );
+      } catch (_) {
+        img = null;
+      }
+    } else if (src.startsWith('http')) {
+      img = Image.network(
+        src,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+      );
+    } else if (src.isNotEmpty) {
+      img = Image.asset(
+        src,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+      );
+    }
+
+    final emoji = (it['emoji'] as String?) ?? '';
+    return Container(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: A2Z.softBgOf(context),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: A2Z.lineOf(context)),
+      ),
+      child: img ??
+          Center(
+            child: Text(
+              emoji.isNotEmpty ? emoji : '🛒',
+              style: const TextStyle(fontSize: 18),
+            ),
+          ),
+    );
+  }
+
   Widget _cartQtyStepper(int q, Map<String, Object?> it) {
     return Container(
       decoration: BoxDecoration(
@@ -744,10 +817,13 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
   /// v16.53.1 (كشفه اختبار C3): قراءة `total` وحده كانت تُسقط الأجرة من الإيصال.
   static int _paidGrandTotal(dynamic d, Order? ord) {
     if (d is Map && d['orders'] is List) return (d['total'] as int?) ?? 0;
-    if (d is Map && d['total'] is int) {
-      return (d['total'] as int) + ((d['deliveryFee'] as int?) ?? 0);
-    }
-    return (ord?.total ?? 0) + (ord?.deliveryFee ?? 0);
+    final o = ord;
+    if (o == null) return 0;
+    // merge(v16.53.1 ← main v16.51): رسم منصة التوصيل 0.5% على العميل يُخصم مع
+    // الطلب (يُحسب لحظياً بلا عمود مخزّن) — الإيصال يعرض ما خُصم فعلاً.
+    final platformFee = eo.customerDeliveryPlatformFee(o.total,
+        isDelivery: o.orderType == 'DELIVERY' && o.deliveryMode != 'SELF_SHOPPING');
+    return o.total + o.deliveryFee + platformFee;
   }
 
   void _openMapPicker() {
@@ -756,8 +832,8 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => A2ZMapPickerSheet(
-        initialLat: _deliveryLat ?? 15.3480,
-        initialLng: _deliveryLng ?? 44.1910,
+        initialLat: _deliveryLat,
+        initialLng: _deliveryLng,
         onConfirm: (loc) {
           setState(() {
             _deliveryLat = loc.lat;
@@ -1326,6 +1402,8 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               _cartQtyStepper(q, it),
                             ],
                           );
+                          // v16.50 (طلب العميل): صورة المنتج مع بند السلة
+                          final itemThumb = _cartProductThumb(context, it);
                           return Padding(
                             padding: const EdgeInsets.symmetric(vertical: 6),
                             child: LayoutBuilder(
@@ -1337,7 +1415,17 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.stretch,
                                     children: [
-                                      itemDetails,
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          if (itemThumb != null) ...[
+                                            itemThumb,
+                                            const SizedBox(width: 10),
+                                          ],
+                                          Expanded(child: itemDetails),
+                                        ],
+                                      ),
                                       const SizedBox(height: 8),
                                       Align(
                                         alignment:
@@ -1351,6 +1439,10 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
+                                    if (itemThumb != null) ...[
+                                      itemThumb,
+                                      const SizedBox(width: 10),
+                                    ],
                                     Expanded(child: itemDetails),
                                     itemControls,
                                   ],
@@ -2698,7 +2790,26 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
                               ),
                             ],
                           ),
-                          // عمولة المنصة يتحملها التاجر — لا تُعرض للمشتري (كانت تسبب التباساً)
+                          // v16.51 (طلب العميل): رسوم المنصة على العميل — 0.5%
+                          // على طلبات التوصيل فقط، صفر للسفري والتسوق الذاتي
+                          if (((_previewData!['customerPlatformFee'] as int?) ?? 0) > 0)
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'رسوم المنصة (توصيل):',
+                                  style: TextStyle(fontSize: 12, color: A2Z.ink2),
+                                ),
+                                Text(
+                                  '${Money.fmt(_previewData!['customerPlatformFee'])} ر.ي',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 12,
+                                    color: A2Z.warnOf(context),
+                                  ),
+                                ),
+                              ],
+                            ),
                           if (_previewData!['pocketCurrency'] != null &&
                               _previewData!['pocketCurrency'] != 'YER') ...[
                             const Divider(height: 16),

@@ -10,9 +10,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+// merge(v16.53.1): geolocator (بث الموقع التلقائي من main) و url_launcher (زر الملاحة من main)؛
+// dart:async مُستورد أعلاه من فرعنا فلا تكرار
+import 'package:url_launcher/url_launcher.dart';
+import 'package:geolocator/geolocator.dart';
 import '../../core/constants.dart';
 import '../../core/driver_location.dart';
 import '../../core/format.dart';
+import '../../core/network/api_client.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -23,7 +28,10 @@ import '../common/settings.dart';
 import '../notifications_screen.dart';
 import '../common/geo_qr_views.dart';
 import 'rider_history_earnings_view.dart';
+// merge(v16.53.1): استيرادا الفرع (تفكيك نطاق التوصيل) + استيرادا main (أدوات إيصالات الخادم) معاً
 import 'rider_vehicle_input.dart';
+import '../../data/api/pos_market_api.dart';
+import '../common/server_ui_kit.dart';
 
 class RiderPortal extends StatefulWidget {
   const RiderPortal({super.key});
@@ -48,7 +56,7 @@ class _RiderPortalState extends State<RiderPortal> {
     final tabs = [
       _RiderHome(onGoTab: (t) => setState(() => tab = t)),
       const _RiderQueue(),
-      const _RiderActive(),
+      _RiderActive(isVisible: tab == 2),
       const RiderHistoryEarningsView(),
       const _RiderProfile(),
     ];
@@ -102,9 +110,15 @@ class _RiderHome extends StatelessWidget {
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                // v16.51: بطاقة الترحيب الذهبية الفخمة — تدرج ذهب الهوية الرسمي
                 Container(
                   padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(gradient: A2Z.brandGradient, borderRadius: BorderRadius.circular(20)),
+                  decoration: BoxDecoration(
+                    gradient: A2Z.goldGradient,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1),
+                    boxShadow: [BoxShadow(color: A2Z.gold.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
+                  ),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Row(children: [
                       // أفاتار حرفي (كان إيموجي من بيانات الحساب)
@@ -112,15 +126,18 @@ class _RiderHome extends StatelessWidget {
                         width: 44,
                         height: 44,
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), shape: BoxShape.circle),
-                        child: Text(me.name.isNotEmpty ? me.name.characters.first : 'ك', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
+                        // merge(v16.53.1): تدرج الذهب وألوان النص الداكنة من main (البطاقة صارت ذهبية
+                        // فالنص الأبيض لم يعد مقروءاً) + لغة فرعنا: بلا ترحيب وأوزان 600/700
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.55), shape: BoxShape.circle),
+                        child: Text(me.name.isNotEmpty ? me.name.characters.first : 'ك', style: const TextStyle(color: Color(0xFF4A3510), fontSize: 18, fontWeight: FontWeight.w600)),
                       ),
                       const SizedBox(width: 10),
-           Expanded(child: Text(me.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16))),
+           Expanded(child: Text(me.name, style: const TextStyle(color: Color(0xFF4A3510), fontWeight: FontWeight.w600, fontSize: 16))),
+                      const Icon(Icons.workspace_premium_rounded, color: Color(0xFF4A3510), size: 26),
                     ]),
                     const SizedBox(height: 14),
-                    Text('أتعابك المودعة', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12)),
-                    Text(Money.fmt(pockets.firstOrNull?.balance ?? 0, withSymbol: true), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 30, fontFamily: 'A2Z')),
+                    Text('أتعابك المودعة', style: TextStyle(color: const Color(0xFF4A3510).withValues(alpha: 0.85), fontSize: 12, fontWeight: FontWeight.w700)),
+                    Text(Money.fmt(pockets.firstOrNull?.balance ?? 0, withSymbol: true), style: const TextStyle(color: Color(0xFF3D2B06), fontWeight: FontWeight.w700, fontSize: 30, fontFamily: 'A2Z')),
                   ]),
                 ),
                 const SizedBox(height: 16),
@@ -150,11 +167,24 @@ class _RiderHome extends StatelessWidget {
                 ),
                 ),
                 const SizedBox(height: 16),
-        const SectionHead(icon: '', title: 'إجراءات سريعة'),
+        const SectionHead(icon: Icons.bolt_rounded, title: 'إجراءات سريعة'),
                 Row(children: [
                   Expanded(child: FilledButton.icon(onPressed: () => onGoTab(1), icon: const Icon(Icons.view_agenda), label: const Text('طابور المهام'))),
                   const SizedBox(width: 10),
                   Expanded(child: OutlinedButton.icon(onPressed: () => onGoTab(2), icon: const Icon(Icons.delivery_dining), label: const Text('مهمتي النشطة'))),
+                ]),
+                const SizedBox(height: 10),
+                Row(children: [
+                  Expanded(child: OutlinedButton.icon(onPressed: () => onGoTab(3), icon: const Icon(Icons.sports_score_outlined), label: const Text('أرباحي وسجلي'))),
+                  const SizedBox(width: 10),
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: () async {
+                      await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+                      app.bump();
+                    },
+                    icon: const Icon(Icons.notifications_outlined),
+                    label: const Text('الإشعارات'),
+                  )),
                 ]),
               ],
             );
@@ -312,16 +342,16 @@ class _RiderQueue extends StatelessWidget {
       body: RefreshIndicator(
         onRefresh: () async => app.bump(),
         child: FutureBuilder<List<Order>>(
-          future: app.repo.queueForDrivers(),
+          future: app.repo.queueForDrivers(riderId: app.me?.id),
           builder: (context, snap) {
             if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
             if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل طابور المهام', onRetry: () => app.bump());
             final queue = snap.data ?? [];
-      if (queue.isEmpty) return const EmptyState(icon: '', title: 'لا مهام في الطابور', sub: 'الطلبات المؤكدة تظهر هنا — أسرع كابتن يقبل يحصل على المهمة');
+      if (queue.isEmpty) return const EmptyState(icon: Icons.view_agenda_outlined, title: 'لا مهام في الطابور', sub: 'الطلبات المؤكدة تظهر هنا — أسرع كابتن يقبل يحصل على المهمة');
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
-        const SectionHead(icon: '', title: 'مهام جاهزة للقبول', sub: 'الطلبات المؤكدة تُسند تلقائياً إن كنت الكابتن الوحيد'),
+        const SectionHead(icon: Icons.assignment_rounded, title: 'مهام جاهزة للقبول', sub: 'الطلبات المؤكدة تُسند تلقائياً إن كنت الكابتن الوحيد'),
                 ...queue.map((o) => _TaskCard(o: o, mode: 'queue')),
               ],
             );
@@ -333,8 +363,104 @@ class _RiderQueue extends StatelessWidget {
 }
 
 // ==================== مهمتي النشطة ====================
-class _RiderActive extends StatelessWidget {
-  const _RiderActive();
+class _RiderActive extends StatefulWidget {
+  final bool isVisible;
+  const _RiderActive({required this.isVisible});
+
+  @override
+  State<_RiderActive> createState() => _RiderActiveState();
+}
+
+class _RiderActiveState extends State<_RiderActive> with WidgetsBindingObserver {
+  Timer? _locationTimer;
+  bool _publishingLocation = false;
+  DateTime? _lastLocationAttempt;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _startLocationTimer();
+  }
+
+  void _startLocationTimer() {
+    _locationTimer?.cancel();
+    if (!widget.isVisible || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    _locationTimer = Timer.periodic(const Duration(seconds: 30), (_) => _publishActiveLocation());
+  }
+
+  @override
+  void didUpdateWidget(covariant _RiderActive oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isVisible != widget.isVisible) {
+      if (widget.isVisible) {
+        _startLocationTimer();
+        _publishActiveLocation();
+      } else {
+        _locationTimer?.cancel();
+        _locationTimer = null;
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && widget.isVisible) {
+      _startLocationTimer();
+      _publishActiveLocation();
+    } else {
+      _locationTimer?.cancel();
+      _locationTimer = null;
+    }
+  }
+
+  Future<void> _publishActiveLocation() async {
+    if (!mounted || !widget.isVisible || _publishingLocation || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    final now = DateTime.now();
+    if (_lastLocationAttempt != null && now.difference(_lastLocationAttempt!) < const Duration(seconds: 25)) return;
+    _lastLocationAttempt = now;
+    _publishingLocation = true;
+    try {
+      final app = context.read<AppState>();
+      final user = app.me;
+      if (user == null || !app.serverOnline) return;
+      final tasks = await app.repo.orders(riderId: user.id, statuses: [OrderStatus.inDelivery]);
+      final remoteTasks = <Order>[];
+      for (final order in tasks) {
+        if (await app.repo.remoteOrderId(order.id) != null) remoteTasks.add(order);
+      }
+      if (remoteTasks.isEmpty) return;
+      if (!await Geolocator.isLocationServiceEnabled()) return;
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) return;
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 15)),
+      );
+      // لا نرسل إحداثيات ذات دقة ضعيفة كي لا نعرض للعميل موقعاً مضللاً.
+      if (!position.latitude.isFinite || !position.longitude.isFinite || !position.accuracy.isFinite || position.accuracy > 100) return;
+      for (final order in remoteTasks) {
+        if (!mounted) return;
+        await app.updateServerDriverLocation(
+          localOrderId: order.id,
+          latitude: position.latitude,
+          longitude: position.longitude,
+          accuracyMeters: position.accuracy,
+        );
+      }
+    } catch (_) {
+      // الموقع اختياري؛ فشل GPS لا يوقف مراحل الطلب أو التسليم.
+    } finally {
+      _publishingLocation = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _locationTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -349,7 +475,7 @@ class _RiderActive extends StatelessWidget {
             if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
             if (snap.hasError) return ErrorRetryCard(label: 'تعذر تحميل المهمة النشطة', onRetry: () => app.bump());
             final active = snap.data ?? [];
-      if (active.isEmpty) return const EmptyState(icon: '', title: 'لا مهمة نشطة', sub: 'اقبل مهمة من الطابور لتظهر هنا وتتابعها حتى التسليم');
+            if (active.isEmpty) return const EmptyState(icon: Icons.delivery_dining_outlined, title: 'لا مهمة نشطة', sub: 'اقبل مهمة من الطابور لتظهر هنا وتتابعها حتى التسليم');
             return ListView(
               padding: const EdgeInsets.all(16),
               children: active.map((o) => _TaskCard(o: o, mode: 'deliver')).toList(),
@@ -385,11 +511,18 @@ class _TaskCard extends StatelessWidget {
         // صريحاً وتتيح استئناف التوصيل بدل الظهور كأن شيئاً لم يحدث
         final issueReported = o.stage == 'ISSUE_REPORTED';
 
-        return Card(
+        // v16.51: بطاقة المهام الذهبية الفخمة — إطار ذهبي لمهام الطابور،
+        // وإطار ملكي للمهمة النشطة (نفس هوية A2Z في الوضعين الفاتح والليلي)
+        return Container(
           margin: const EdgeInsets.only(bottom: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: mode == 'deliver' ? A2Z.primary.withValues(alpha: 0.5) : Colors.transparent, width: 1.5),
+          decoration: BoxDecoration(
+            color: A2Z.surfaceOf(context),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: mode == 'deliver' ? A2Z.primaryOf(context).withValues(alpha: 0.55) : A2Z.gold.withValues(alpha: 0.65),
+              width: 1.5,
+            ),
+            boxShadow: A2Z.shadowCardOf(context),
           ),
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -397,8 +530,21 @@ class _TaskCard extends StatelessWidget {
               Row(children: [
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: A2Z.royalSoft, borderRadius: BorderRadius.circular(8)),
-                  child: Text(o.code, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: A2Z.primary, fontFamily: 'A2Z')),
+                  // merge(v16.53.1): ألوان main حسب النمط (ذهبي للطابور/ملكي للمهمة النشطة) + وزن خط فرعنا
+                  decoration: BoxDecoration(
+                    color: mode == 'deliver' ? A2Z.royalSoft : A2Z.goldLight.withValues(alpha: 0.75),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: A2Z.gold.withValues(alpha: mode == 'deliver' ? 0.0 : 0.55)),
+                  ),
+                  child: Text(
+                    o.code,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: mode == 'deliver' ? A2Z.primary : A2Z.goldDark,
+                      fontFamily: 'A2Z',
+                    ),
+                  ),
                 ),
                 const Spacer(),
                 StatusChip(
@@ -470,8 +616,12 @@ class _TaskCard extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 10),
                                 A2ZDeliveryMapView(
-                                  orderCode: 'ORD-${o.id}',
+                                  orderCode: o.orderCode,
                                   customerAddress: o.address,
+                                  customerLat: o.deliveryLat,
+                                  customerLng: o.deliveryLng,
+                                  storeLat: store?.lat,
+                                  storeLng: store?.lng,
                                   storeName: store?.name,
                                 ),
                                 const SizedBox(height: 16),
@@ -500,20 +650,44 @@ class _TaskCard extends StatelessWidget {
                 // العالمية. صف واحد مدمج (أيقونة + نص + مفتاح) بلا ارتفاع إضافي
                 _LiveLocationToggle(o: o),
                 // أتعاب المهمة + طريقة صرفها — سطر واحد مكان البطاقة القديمة
+                // merge(v16.53.1): سطر الأتعاب المدمج من فرعنا (البيانات موجودة أعلى البطاقة)
+                // + زر «ابدأ الملاحة إلى العميل» من main أسفله (ميزة حقيقية تعمل على إحداثيات العميل)
                 Padding(
                   padding: const EdgeInsets.only(top: 6, right: 4),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Icon(Icons.payments_outlined, size: 13, color: Color(0xFF25D366)),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'أتعاب المهمة ${Money.fmt(o.deliveryFee, withSymbol: true)} — تُصرف لمحفظتك فور تسجيل التسليم برمز PIN',
-                          style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                      Row(
+                        children: [
+                          const Icon(Icons.payments_outlined, size: 13, color: Color(0xFF25D366)),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'أتعاب المهمة ${Money.fmt(o.deliveryFee, withSymbol: true, cur: o.currency)} — تُصرف لمحفظتك فور تسجيل التسليم برمز PIN',
+                              style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context), fontWeight: FontWeight.w700),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
+                      const SizedBox(height: 8),
+                      if (o.deliveryLat != null && o.deliveryLng != null)
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            final uri = Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${o.deliveryLat},${o.deliveryLng}&travelmode=driving');
+                            try {
+                              final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+                              if (!opened && context.mounted) toast(context, 'تعذر فتح تطبيق الملاحة', error: true);
+                            } catch (_) {
+                              if (context.mounted) toast(context, 'تعذر فتح تطبيق الملاحة', error: true);
+                            }
+                          },
+                          icon: const Icon(Icons.navigation_outlined, size: 18),
+                          label: const Text('ابدأ الملاحة إلى العميل', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5)),
+                        )
+                      else
+                        Text('لم يحدد العميل إحداثيات GPS؛ استخدم العنوان النصي واتصل به لتأكيد الموقع.', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
                     ],
                   ),
                 ),
@@ -547,6 +721,22 @@ class _TaskCard extends StatelessWidget {
                     ),
                   ],
                 ),
+                // v16.49: أدوات إيصالات الخادم — استرداد إيصالات التسليم/الاستلام الذاتي/الإلغاء
+                // وإكمال الاستلام الذاتي (complete-pickup) عبر مسارات /orders المتصلة
+                if (app.hasServerSession)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: A2Z.primaryOf(context),
+                        side: BorderSide(color: A2Z.primaryOf(context).withValues(alpha: 0.6)),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                      ),
+                      onPressed: () => _showServerOpsSheet(context, app, o),
+                      icon: const Icon(Icons.cloud_sync_outlined, size: 16),
+                      label: const Text('أدوات إيصالات الخادم', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
               ],
 
               if (mode == 'deliver' && issueReported)
@@ -574,11 +764,12 @@ class _TaskCard extends StatelessWidget {
 
               const SizedBox(height: 8),
               Row(children: [
-                Text('أتعابك الصافية: ${Money.fmt(o.deliveryFee, withSymbol: true)}',
+                // merge(v16.53.1): عملة الطلب من main (عرض صحيح لعملة غير الريال) + وزن خط فرعنا
+                Text('أتعابك الصافية: ${Money.fmt(o.deliveryFee, withSymbol: true, cur: o.currency)}',
                     style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.okOf(context))),
                 const Spacer(),
                 Text(
-                  !o.isPrepaid ? 'حصّل: ${Money.fmt(o.grandTotal, withSymbol: true)}' : 'المبلغ محجوز بالأمانة',
+                  !o.isPrepaid ? 'حصّل: ${Money.fmt(o.grandTotal, withSymbol: true, cur: o.currency)}' : 'المبلغ محجوز بالأمانة',
                   style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context)),
                 ),
               ]),
@@ -591,7 +782,7 @@ class _TaskCard extends StatelessWidget {
                     final ok = await confirmMoney(
                       context,
                       title: 'قبول المهمة',
-                      amountLine: '${o.code} — أتعاب ${Money.fmt(o.deliveryFee, withSymbol: true)}',
+                      amountLine: '${o.code} — أتعاب ${Money.fmt(o.deliveryFee, withSymbol: true, cur: o.currency)}',
                       sub: 'تُصرف الأتعاب لمحفظتك فور تسجيل التسليم الصحيح',
                       confirmLabel: 'أقبل المهمة',
                     );
@@ -627,8 +818,9 @@ class _TaskCard extends StatelessWidget {
   /// فتعود المرحلة القديمة مع أول مزامنة
   Widget _buildIssueResumeActions(BuildContext context, AppState app, Order o) {
     Future<void> resume(String stage) async {
-      final sr = await app.serverOrderAction(o.id, 'driver-stage', extra: {'stage': stage});
-      final r = sr ?? await app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: stage);
+      // merge(v16.53.1): غلاف main لتحديث المرحلة (serverOrderStageAction ثم المحلي) —
+      // مكافئ لمسار فرعنا serverOrderAction('driver-stage') مع رسالة نجاح أوضح
+      final r = await _updateRiderStage(app, o, stage);
       if (!context.mounted) return;
       toast(context, r.message, error: !r.ok);
       app.bump();
@@ -712,12 +904,19 @@ class _TaskCard extends StatelessWidget {
     );
   }
 
+  Future<OpResult> _updateRiderStage(AppState app, Order o, String stage) async {
+    final serverResult = await app.serverOrderStageAction(o.id, stage);
+    if (serverResult != null) return serverResult;
+    return app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: stage);
+  }
+
   Widget _buildStageActionButton(BuildContext context, AppState app, Order o, String stage, User? customer) {
     // v16.46.1: المراحل الخمس تُنفّذ على الخادم أولاً (driver-stage — المرحلة
     // ملك الخادم وتنتقل بين أجهزة الكابتن والتاجر والعميل) ثم محلياً عند غيابه
+    // merge(v16.53.1): استدعاء الخادم عبر غلاف main (_updateRiderStage) + رسائل
+    // النجاح المخصصة من فرعنا (successMsg) لكل مرحلة
     Future<void> go(String next, {String? successMsg}) async {
-      final sr = await app.serverOrderAction(o.id, 'driver-stage', extra: {'stage': next});
-      final r = sr ?? await app.orders.driverUpdateStage(riderId: app.me!.id, orderId: o.id, stage: next);
+      final r = await _updateRiderStage(app, o, next);
       if (!context.mounted) return;
       toast(context, r.ok ? (successMsg ?? r.message) : r.message, error: !r.ok);
       app.bump();
@@ -771,6 +970,8 @@ class _TaskCard extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
       barrierLabel: 'إغلاق',
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) => Padding(
@@ -809,11 +1010,44 @@ class _TaskCard extends StatelessWidget {
                       Icon(Icons.payments, color: A2Z.warnOf(ctx)),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text('تأكد من استلام ${Money.fmt(o.grandTotal, withSymbol: true)} نقداً أولاً.',
+                        // merge(v16.53.1): صياغة فرعنا (وزن 600 بلا تعجب) + عملة الطلب من main
+                        child: Text('تأكد من استلام ${Money.fmt(o.grandTotal, withSymbol: true, cur: o.currency)} نقداً أولاً.',
                             style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: A2Z.warnOf(ctx))),
                       ),
                     ]),
                   ),
+                OutlinedButton.icon(
+                  onPressed: busy
+                      ? null
+                      : () {
+                          Navigator.of(ctx).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => A2ZQrScannerSheet(
+                                title: 'مسح رمز تسليم العميل',
+                                onScanned: (raw) {
+                                  final pin = deliveryPinFromQrPayload(
+                                    payload: raw,
+                                    expectedOrderCode: o.orderCode,
+                                  );
+                                  if (pin != null) {
+                                    setSheetState(() {
+                                      pinCtrl.text = pin;
+                                      errorText = null;
+                                    });
+                                  } else {
+                                    setSheetState(() {
+                                      errorText = 'رمز QR غير صالح أو لا يخص هذا الطلب. أدخل رمز الطلب الصحيح.';
+                                    });
+                                  }
+                                },
+                              ),
+                            ),
+                          );
+                        },
+                  icon: const Icon(Icons.qr_code_scanner),
+                  label: const Text('مسح QR من تطبيق العميل'),
+                ),
+                const SizedBox(height: 8),
                 TextField(
                   controller: pinCtrl,
                   keyboardType: TextInputType.number,
@@ -882,6 +1116,10 @@ class _TaskCard extends StatelessWidget {
           ),
         ),
       ),
+      // إصلاح CI (D05/D06): dispose المتحكم عند اكتمال الورقة كان يحدث بينما
+      // TextField ما يزال قيد التفكيك (maxLength يبقي مستمعاً) →
+      // «A TextEditingController was used after being disposed». المتحكم يُترك
+      // لجامع المهملات بعد انتهاء الورقة — لا dispose يدوياً هنا.
     );
   }
 
@@ -959,6 +1197,9 @@ class _TaskCard extends StatelessWidget {
                           // v16.46.1: بلاغ التعثر يُرسل للخادم أولاً (driver-issue
                           // — سجل تدقيق + إشعار للمتجر والعميل من غرفة العمليات)
                           // وإلا المحرك المحلي عند غياب الخادم
+                          // merge(v16.53.1): بُقي مسار فرعنا serverOrderAction('driver-issue') لأنه يرسل
+                          // مفتاح idempotency مع البلاغ (حماية قيد التسليم/الأجرة) — نفس نقطة نهاية
+                          // serverOrderIssueAction من main ونفس تحديث المرحلة محلياً
                           final sr = await app.serverOrderAction(o.id, 'driver-issue', extra: {'reason': finalReason});
                           final r = sr ?? await app.orders.reportDeliveryIssue(riderId: app.me!.id, orderId: o.id, reason: finalReason);
                           if (!ctx.mounted) return;
@@ -1174,6 +1415,41 @@ class _RiderProfileState extends State<_RiderProfile> {
       if (range != null) _range = range;
       if (rangeRegion != null) _rangeRegion = rangeRegion;
     });
+    // المصدر الموثوق عند الاتصال هو ملف الكابتن الخادمي، لا إعدادات SQLite على جهاز واحد.
+    final remote = await app.fetchServerDriverProfile();
+    if (!mounted || remote == null) return;
+    setState(() {
+      _isOnline = remote['available'] == true;
+      _vehicleType = (remote['vehicleType'] ?? _vehicleType).toString();
+      _plate = (remote['plate'] ?? _plate).toString();
+      final remoteRange = remote['rangeLabel'];
+      if (remoteRange != null) {
+        // merge(v16.53.1): تسمية نطاق الخادم تُفكَّك بمحلل فرعنا (قيمة أساس + منطقة عرض)
+        // كي لا تتكرر المنطقة في «المنطقة — القيمة» ولا يُرفضها مسار الحفظ لاحقاً
+        final parsedRange = parseRiderRangeInput(remoteRange.toString());
+        _range = parsedRange?.value ?? remoteRange.toString();
+        if (parsedRange != null && parsedRange.region.isNotEmpty) _rangeRegion = parsedRange.region;
+      }
+    });
+    // مطابقة نسخة الجهاز مع الخادم (سلوك main) — حفظ محلي فقط بلا إعادة إرسال للخادم
+    await Future.wait([
+      _mirrorLocalSetting(app, 'online', _isOnline ? '1' : '0'),
+      _mirrorLocalSetting(app, 'vehicle', _vehicleType),
+      _mirrorLocalSetting(app, 'plate', _plate),
+      _mirrorLocalSetting(app, 'range', _range),
+    ]);
+  }
+
+  /// حفظ محلي بأفضل جهد — يُستعمل فقط لمطابقة نسخة الجهاز مع ملف الخادم بعد جلبه
+  /// (حفظ المستخدم نفسه يمر عبر AppState.setDriverProfile الذي يحفظ محلياً وخادمياً معاً)
+  Future<void> _mirrorLocalSetting(AppState app, String key, String value) async {
+    final id = app.me?.id;
+    if (id == null) return;
+    try {
+      await app.repo.saveSetting('rider_${key}_$id', value);
+    } catch (_) {
+      // حفظ محلي بأفضل جهد — لا نعطّل الواجهة
+    }
   }
 
   // v16.46.1: الحفظ المحلي صار داخل AppState.setDriverProfile — عنصر واحد
@@ -1193,6 +1469,9 @@ class _RiderProfileState extends State<_RiderProfile> {
     if (r.ok) app.bump();
   }
 
+  // merge(v16.53.1): حفظ فرعنا بخطوة واحدة (AppState.setDriverProfile = محلي + خادم معاً،
+  // مع قفل ازدواج) بدل _persistProfile/_setOnline/_setVehicle المتزامنة من main التي
+  // تكرر الوظيفة؛ مزامنة الحالة من الخادم (تحسين main) محفوظة في _loadLocalSettings أعلاه
   Future<void> _setVehicle(String v) async {
     setState(() => _vehicleType = v);
     final app = context.read<AppState>();
@@ -1243,6 +1522,8 @@ class _RiderProfileState extends State<_RiderProfile> {
                 _range = parsed.value;
                 _rangeRegion = parsed.region;
               });
+              // merge(v16.53.1): مسار فرعنا (المنطقة محلية + القيمة الأساس للخادم عبر setDriverProfile)
+              // بدل _persistProfile من main — نفس النتيجة (محلي + خادم) مع إصلاح نطاق v16.46.5
               final app = context.read<AppState>();
               final id = app.me?.id;
               final cur = (app.apiDriverProfile?['available'] as bool?) ?? _isOnline;
@@ -1288,9 +1569,13 @@ class _RiderProfileState extends State<_RiderProfile> {
       ),
       // الصفحة الموحّدة (نفس تصميم الإعدادات في كل البوابات): ترويسة الحساب +
       // مجموعات الإعدادات + الإعدادات العامة المشتركة + تذييل الإصدار
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        children: [
+      // v16.51: مؤشر تحديث بالسحب — يعيد تحميل إعدادات الكابتن (محلي + خادمي) والإحصاءات
+      body: RefreshIndicator(
+        onRefresh: () => _loadLocalSettings(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          children: [
           A2ZProfileHeader(
             name: me.name,
             phone: me.phone,
@@ -1420,7 +1705,8 @@ class _RiderProfileState extends State<_RiderProfile> {
           ),
           const A2ZCommonSettings(portalLabel: 'الكابتن'),
           const A2ZVersionFooter(),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1439,3 +1725,162 @@ class _RiderProfileState extends State<_RiderProfile> {
   }
 }
 
+
+// ============================================================
+// v16.49 — أدوات إيصالات الخادم للكابتن: استرداد إيصالات التسليم
+// (handoff-receipt) والاستلام الذاتي (complete-pickup receipt)
+// والإلغاء (cancel-receipt)، وإكمال الاستلام الذاتي بـ PIN
+// عبر مسارات /orders المتصلة بمفاتيح idempotency حقيقية.
+// ============================================================
+void _showServerOpsSheet(BuildContext context, AppState app, Order o) {
+  final api = PosMarketApi.instance;
+  final keyCtrl = TextEditingController();
+  final pinCtrl = TextEditingController();
+  // حالة الورقة خارج StatefulBuilder حتى لا تُصفَّر مع كل إعادة بناء
+  bool busy = false;
+  String? error;
+  Map<String, dynamic>? result;
+  Future<void> runAction(StateSetter setSheet, Future<Map<String, dynamic>> Function() fn) async {
+    if (busy) return;
+    setSheet(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final res = await fn();
+      setSheet(() => result = res);
+    } catch (e) {
+      setSheet(() => error = e.toString());
+    } finally {
+      setSheet(() => busy = false);
+    }
+  }
+
+  String renderResult(Map<String, dynamic> res) {
+    final receipt = res['receipt'] is Map ? Map<String, dynamic>.from(res['receipt'] as Map) : res;
+    final parts = <String>[
+      if (res['found'] != null) 'وجد؟ ${res['found'] == true ? 'نعم' : 'لا'}',
+      if (receipt['orderId'] != null) 'الطلب ${receipt['orderId']}',
+      if (receipt['delivered'] != null) 'سلّم؟ ${receipt['delivered'] == true ? 'نعم' : 'لا'}',
+      if (receipt['replayed'] != null) 'إعادة نفس المفتاح؟ ${receipt['replayed'] == true ? 'نعم' : 'لا'}',
+      if (receipt['feeEntryNumber'] != null) 'قيد الأجرة ${receipt['feeEntryNumber']}',
+      if (receipt['payoutEntryNumber'] != null) 'قيد الأتعاب ${receipt['payoutEntryNumber']}',
+      if (receipt['statusAtCommit'] != null) 'الحالة ${receipt['statusAtCommit']}',
+      if (receipt['status'] != null) 'الحالة ${receipt['status']}',
+      if (receipt['returnMethod'] != null) 'المسار ${receipt['returnMethod']}',
+    ];
+    return parts.isEmpty ? res.toString() : parts.join(' · ');
+  }
+
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setSheet) {
+        return FutureBuilder<String?>(
+          future: app.repo.remoteOrderId(o.id),
+          builder: (ctx, snap) {
+            final remoteId = snap.data;
+
+            return Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 16, right: 16, top: 14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    Icon(Icons.cloud_sync_outlined, size: 20, color: A2Z.primaryOf(ctx)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: Text('أدوات إيصالات الخادم — طلب ${o.code}',
+                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: A2Z.inkOf(ctx)))),
+                    IconButton(onPressed: busy ? null : () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+                  ]),
+                  const SizedBox(height: 6),
+                  if (snap.connectionState == ConnectionState.waiting) const LinearProgressIndicator(),
+                  if (snap.hasError) ServerNotice(message: 'تعذر قراءة ربط الطلب بالخادم: ${snap.error}'),
+                  if (snap.hasData && remoteId == null)
+                    const ServerNotice(message: 'هذا الطلب محلي فقط — لا معرف خادم مرتبط به لإدارة الإيصالات.'),
+                  if (remoteId != null) ...[
+                    ServerInfoRow(label: 'معرف الطلب بالخادم', value: remoteId, icon: Icons.tag),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: keyCtrl,
+                      enabled: !busy,
+                      decoration: const InputDecoration(
+                        labelText: 'مفتاح العملية (X-Idempotency-Key) لاسترداد إيصال',
+                        prefixIcon: Icon(Icons.vpn_key_outlined),
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 6, runSpacing: 6, children: [
+                      OutlinedButton.icon(
+                        onPressed: busy || keyCtrl.text.trim().isEmpty
+                            ? null
+                            : () => runAction(setSheet, () => api.handoffReceipt(remoteId, 'deliver', keyCtrl.text.trim())),
+                        icon: const Icon(Icons.receipt_long_outlined, size: 16),
+                        label: const Text('إيصال التسليم', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: busy || keyCtrl.text.trim().isEmpty
+                            ? null
+                            : () => runAction(setSheet, () => api.handoffReceipt(remoteId, 'complete-pickup', keyCtrl.text.trim())),
+                        icon: const Icon(Icons.shopping_bag_outlined, size: 16),
+                        label: const Text('إيصال الاستلام الذاتي', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: busy || keyCtrl.text.trim().isEmpty
+                            ? null
+                            : () => runAction(setSheet, () => api.cancelReceipt(remoteId, keyCtrl.text.trim())),
+                        icon: const Icon(Icons.block_outlined, size: 16),
+                        label: const Text('إيصال الإلغاء', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      ),
+                    ]),
+                    const Divider(height: 20),
+                    TextField(
+                      controller: pinCtrl,
+                      enabled: !busy,
+                      keyboardType: TextInputType.number,
+                      maxLength: 4,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: const InputDecoration(
+                        labelText: 'رمز الاستلام الذاتي PIN (4 أرقام من تطبيق العميل)',
+                        prefixIcon: Icon(Icons.pin_outlined),
+                        counterText: '',
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ServerPrimaryButton(
+                      label: 'إكمال الاستلام الذاتي (complete-pickup)',
+                      icon: Icons.storefront_outlined,
+                      onPressed: busy || pinCtrl.text.trim().length != 4
+                          ? null
+                          : () => runAction(setSheet, () => api.completePickup(
+                              orderId: remoteId,
+                              pin: pinCtrl.text.trim(),
+                              idempotencyKey: ApiClient.generateIdempotencyKey(),
+                            )),
+                    ),
+                  ],
+                  if (busy) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
+                  if (error != null) ServerNotice(message: error!),
+                  if (result != null)
+                    ServerCard(
+                      margin: const EdgeInsets.only(top: 10),
+                      borderColor: A2Z.okOf(ctx).withValues(alpha: 0.5),
+                      child: SelectableText(renderResult(result!),
+                          style: TextStyle(fontSize: 11.5, height: 1.6, color: A2Z.inkOf(ctx))),
+                    ),
+                  const SizedBox(height: 18),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    ),
+  );
+}

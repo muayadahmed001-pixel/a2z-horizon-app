@@ -15,6 +15,7 @@ import 'dart:async';
 
 import '../core/network/api_client.dart';
 import '../core/network/endpoints.dart';
+import 'engine_orders.dart';
 import 'models.dart';
 import 'repos.dart';
 
@@ -63,6 +64,12 @@ class ServerOrdersSync {
       final store = await repo.store(o.storeId);
       final journals = <Map<String, dynamic>>[];
       if (o.paymentMethod == 'WALLET') {
+        // رسم منصة التوصيل (0.5%) يُخصم مع طلب المتجر الواحد فقط (مسار المحرك)
+        // ويُسترد كاملاً عند الإلغاء — المرآة تتبع المخصوم الفعلي.
+        final platformFee = orders.length == 1
+            ? customerDeliveryPlatformFee(o.total,
+                isDelivery: o.orderType == 'DELIVERY' && o.deliveryMode != 'SELF_SHOPPING')
+            : 0;
         if (!refund) {
           journals.add({
             'ref': 'order-${o.code}',
@@ -81,11 +88,20 @@ class ServerOrdersSync {
               'note': 'أجرة التوصيل',
             });
           }
+          if (platformFee > 0) {
+            journals.add({
+              'ref': 'order-pfee-${o.code}',
+              'kind': 'PLATFORM_FEE',
+              'amount': -platformFee,
+              'currency': o.currency,
+              'note': 'رسم منصة التوصيل',
+            });
+          }
         } else {
           journals.add({
             'ref': 'cancel-${o.code}',
             'kind': 'ORDER_REFUND',
-            'amount': o.total + (i == 0 ? o.deliveryFee : 0),
+            'amount': o.total + (i == 0 ? o.deliveryFee : 0) + platformFee,
             'currency': o.currency,
             'note': 'استرداد بعد إلغاء العميل',
           });

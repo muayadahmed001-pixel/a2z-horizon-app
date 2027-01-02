@@ -3,6 +3,12 @@
 // ============================================================
 import 'dart:convert' as dart_convert;
 
+double? _modelDoubleOrNull(Object? value) {
+  if (value == null) return null;
+  if (value is num) return value.toDouble();
+  return double.tryParse(value.toString());
+}
+
 class User {
   final int id;
   final String username;
@@ -244,6 +250,7 @@ class JournalLine {
 
 class Store {
   final int id;
+  final String? remoteId;
   final int ownerId;
   final String name;
   final String category;
@@ -270,6 +277,7 @@ class Store {
 
   Store({
     required this.id,
+    this.remoteId,
     required this.ownerId,
     required this.name,
     required this.category,
@@ -288,7 +296,7 @@ class Store {
     this.currency = 'YER',
     this.lat,
     this.lng,
-    this.deliveryRadiusKm = 15,
+    this.deliveryRadiusKm = 0,
     this.supportsMerchantDelivery = true,
     this.supportsPlatformDelivery = true,
     required this.createdAt,
@@ -296,6 +304,7 @@ class Store {
 
   factory Store.fromMap(Map<String, Object?> m) => Store(
         id: m['id'] as int,
+        remoteId: m['remoteId']?.toString(),
         ownerId: m['ownerId'] as int,
         name: m['name'] as String,
         category: (m['category'] ?? '') as String,
@@ -312,9 +321,10 @@ class Store {
         hoursJson: (m['hoursJson'] ?? '') as String,
         city: ((m['city'] ?? '') as String).trim().isEmpty ? 'صنعاء' : (m['city'] as String),
         currency: ((m['currency'] ?? '') as String).trim().isEmpty ? 'YER' : (m['currency'] as String),
-        lat: m['lat'] != null ? (m['lat'] as num).toDouble() : 15.3694,
-        lng: m['lng'] != null ? (m['lng'] as num).toDouble() : 44.1910,
-        deliveryRadiusKm: ((m['deliveryRadiusKm'] ?? 15) as num).toInt(),
+        // لا تفترض صنعاء كموقع جغرافي؛ الإحداثيات الغائبة تعني أن المتجر لم يحدد موقعه.
+        lat: _modelDoubleOrNull(m['lat']),
+        lng: _modelDoubleOrNull(m['lng']),
+        deliveryRadiusKm: ((m['deliveryRadiusKm'] ?? 0) as num).toInt(),
         supportsMerchantDelivery: (m['supportsMerchantDelivery'] ?? 1) != 0 && m['supportsMerchantDelivery'] != false,
         supportsPlatformDelivery: (m['supportsPlatformDelivery'] ?? 1) != 0 && m['supportsPlatformDelivery'] != false,
         createdAt: (m['createdAt'] ?? '') as String,
@@ -603,6 +613,7 @@ String sectionKindLabel(String kind) {
 
 class Product {
   final int id;
+  final String? remoteId; // Stable server identifier; null for local-only products.
   final int storeId;
   final int? sectionId; // قسم المتجر المانح للتنظيم (خدمة الأقسام) — قد يكون فارغاً للمنتجات القديمة
   final int? categoryId; // v16.11 الفئة: تقسيم دقيق داخل القسم (فنايل/قمصان/أكوات…) — كيان مستقل
@@ -644,6 +655,7 @@ class Product {
 
   Product({
     required this.id,
+    this.remoteId,
     required this.storeId,
     this.sectionId,
     this.categoryId,
@@ -686,6 +698,7 @@ class Product {
 
   factory Product.fromMap(Map<String, Object?> m) => Product(
         id: m['id'] as int,
+        remoteId: m['remoteId'] as String?,
         storeId: m['storeId'] as int,
         sectionId: m['sectionId'] as int?,
         categoryId: m['categoryId'] as int?,
@@ -962,6 +975,7 @@ class ProductCategory {
 /// وصورة خاصة، وتُدار مخزونياً ومبيعاتياً كوحدة مستقلة.
 class ProductVariant {
   final int id;
+  final String? remoteId; // Stable server identifier; null for local-only products.
   final int productId;
   final int storeId;
   final Map<String, String> options; // {"اللون":"أسود","المقاس":"M"}
@@ -975,6 +989,7 @@ class ProductVariant {
 
   const ProductVariant({
     required this.id,
+    this.remoteId,
     required this.productId,
     required this.storeId,
     required this.options,
@@ -997,6 +1012,7 @@ class ProductVariant {
     } catch (_) {}
     return ProductVariant(
       id: m['id'] as int,
+        remoteId: m['remoteId'] as String?,
       productId: m['productId'] as int,
       storeId: m['storeId'] as int,
       options: opts,
@@ -1069,6 +1085,11 @@ class Order {
   final String note;
   final String deliveryMode;
   final int? deliveryOfficeId;
+  final double? deliveryLat;
+  final double? deliveryLng;
+  final double? driverLat;
+  final double? driverLng;
+  final String? driverLocationAt;
   final String createdAt;
   final String updatedAt;
 
@@ -1088,7 +1109,7 @@ class Order {
     required this.paymentMethod,
     required this.status,
     this.stage = 'PENDING',
-    this.deliveryPin = '1234',
+    this.deliveryPin = '',
     this.orderType = 'DELIVERY',
     this.tableNumber,
     this.clientRating,
@@ -1098,6 +1119,11 @@ class Order {
     required this.note,
     this.deliveryMode = 'PLATFORM_DELIVERY',
     this.deliveryOfficeId,
+    this.deliveryLat,
+    this.deliveryLng,
+    this.driverLat,
+    this.driverLng,
+    this.driverLocationAt,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -1118,7 +1144,7 @@ class Order {
         paymentMethod: _normalizePay(m['paymentMethod']),
         status: m['status'] as String,
         stage: (m['stage'] ?? m['status'] ?? 'PENDING') as String,
-        deliveryPin: (m['deliveryPin'] ?? '1234') as String,
+        deliveryPin: (m['deliveryPin'] ?? '') as String,
         orderType: (m['orderType'] ?? 'DELIVERY') as String,
         tableNumber: m['tableNumber'] as int?,
         clientRating: m['clientRating'] != null ? (m['clientRating'] as num).toDouble() : null,
@@ -1128,6 +1154,11 @@ class Order {
         note: (m['note'] ?? '') as String,
         deliveryMode: (m['deliveryMode'] ?? 'PLATFORM_DELIVERY') as String,
         deliveryOfficeId: m['deliveryOfficeId'] as int?,
+        deliveryLat: _modelDoubleOrNull(m['deliveryLat']),
+        deliveryLng: _modelDoubleOrNull(m['deliveryLng']),
+        driverLat: _modelDoubleOrNull(m['driverLat']),
+        driverLng: _modelDoubleOrNull(m['driverLng']),
+        driverLocationAt: m['driverLocationAt']?.toString(),
         createdAt: (m['createdAt'] ?? '') as String,
         updatedAt: (m['updatedAt'] ?? '') as String,
       );
@@ -1626,9 +1657,11 @@ class OrderItem {
   final String name;
   final int price;
   final int qty;
+  final int? serverLineTotal; // Rounded from authoritative server line total, not reconstructed from rounded unit price.
+  int get lineTotal => serverLineTotal ?? price * qty;
   final String note; // v16.12 أمر الزبون الكتابي/الصوتي على المنتج (بالفين سمك…)
 
-  OrderItem({required this.id, required this.orderId, required this.productId, required this.name, required this.price, required this.qty, this.note = ''});
+  OrderItem({required this.id, required this.orderId, required this.productId, required this.name, required this.price, required this.qty, this.serverLineTotal, this.note = ''});
 
   factory OrderItem.fromMap(Map<String, Object?> m) => OrderItem(
         id: m['id'] as int,
@@ -1637,6 +1670,7 @@ class OrderItem {
         name: m['name'] as String,
         price: (m['price'] ?? 0) as int,
         qty: (m['qty'] ?? 1) as int,
+        serverLineTotal: m['serverLineTotal'] as int?,
         note: (m['note'] ?? '') as String,
       );
 }

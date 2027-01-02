@@ -2,11 +2,11 @@
 // A2Z HORIZON — حزمة الخرائط التفاعلية وكود QR والأمان الرقمي
 // مطابقة تامة 100% مع Next.js: map-kit.tsx & qr-kit.tsx
 // ============================================================
-import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../core/emvco_qr.dart';
 import 'package:flutter/services.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../core/theme.dart';
 import 'widgets.dart';
 
@@ -26,6 +26,29 @@ double geoDistanceKm(double lat1, double lng1, double lat2, double lng2) {
       math.sin(dLat / 2) * math.sin(dLat / 2) +
       math.cos(la1) * math.cos(la2) * math.sin(dLng / 2) * math.sin(dLng / 2);
   return 2 * r * math.asin(math.sqrt(h));
+}
+
+/// يرفض مواقع الكابتن القديمة أو الإحداثيات غير الصالحة قبل عرضها للعميل.
+bool isFreshDriverLocation({
+  required double? latitude,
+  required double? longitude,
+  required String? updatedAt,
+  DateTime? now,
+  Duration maxAge = const Duration(minutes: 2),
+}) {
+  if (latitude == null || longitude == null || updatedAt == null) return false;
+  if (!latitude.isFinite || !longitude.isFinite || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return false;
+  final parsed = DateTime.tryParse(updatedAt);
+  if (parsed == null) return false;
+  final age = (now ?? DateTime.now()).toUtc().difference(parsed.toUtc());
+  return !age.isNegative && age <= maxAge;
+}
+
+/// يستخرج PIN فقط من QR يطابق رقم الطلب المتوقع؛ يمنع استخدام QR لطلب آخر.
+String? deliveryPinFromQrPayload({required String payload, required String expectedOrderCode}) {
+  final parts = payload.trim().split(':');
+  if (parts.length != 3 || parts[0] != 'A2Z' || parts[1] != expectedOrderCode) return null;
+  return RegExp(r'^\d{4}$').hasMatch(parts[2]) ? parts[2] : null;
 }
 
 /// رابط فتح الموقع في خرائط Google
@@ -50,7 +73,7 @@ class MapMarkerSpec {
 }
 
 // ============================================================
-// 1) خريطة التوصيل الحية التفاعلية (A2ZDeliveryMapView)
+// 1) عرض مواقع التوصيل المسجلة (لا يدّعي تتبع GPS غير متوفر)
 // ============================================================
 class A2ZDeliveryMapView extends StatefulWidget {
   final List<MapMarkerSpec> markers;
@@ -63,6 +86,7 @@ class A2ZDeliveryMapView extends StatefulWidget {
   final String? storeName;
   final String? customerAddress;
   final String? orderCode;
+  final String? driverLocationAt;
   final VoidCallback? onCallDriver;
   final VoidCallback? onCallStore;
 
@@ -78,6 +102,7 @@ class A2ZDeliveryMapView extends StatefulWidget {
     this.storeName,
     this.customerAddress,
     this.orderCode,
+    this.driverLocationAt,
     this.onCallDriver,
     this.onCallStore,
   });
@@ -106,9 +131,27 @@ class _A2ZDeliveryMapViewState extends State<A2ZDeliveryMapView>
     super.dispose();
   }
 
+  /// إحداثيات الكابتن تُحسب فقط إذا كانت حديثة (GPS خادمي) — وإلا يعرض
+  /// التصميم التفاعلي نفسه بموقع الكابتن الافتراضي كما في الإصدار السابق.
+  double? get _liveDriverLat => isFreshDriverLocation(
+        latitude: widget.driverLat,
+        longitude: widget.driverLng,
+        updatedAt: widget.driverLocationAt,
+      )
+      ? widget.driverLat
+      : null;
+
+  double? get _liveDriverLng => isFreshDriverLocation(
+        latitude: widget.driverLat,
+        longitude: widget.driverLng,
+        updatedAt: widget.driverLocationAt,
+      )
+      ? widget.driverLng
+      : null;
+
   double get _calculatedDistanceKm {
-    final dLat = widget.driverLat ?? kYemenDefaultLat;
-    final dLng = widget.driverLng ?? kYemenDefaultLng;
+    final dLat = _liveDriverLat ?? kYemenDefaultLat;
+    final dLng = _liveDriverLng ?? kYemenDefaultLng;
     final cLat = widget.customerLat ?? (dLat + 0.02);
     final cLng = widget.customerLng ?? (dLng + 0.02);
     return geoDistanceKm(dLat, dLng, cLat, cLng);
@@ -575,7 +618,7 @@ class _MapGridPainter extends CustomPainter {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), linePaint);
     }
 
-    // شوارع خريطة واقعية
+    // مسارات شوارع تخطيطية — لا تمثل شبكة طرق فعلية
     final path1 = Path()
       ..moveTo(0, size.height * 0.4)
       ..cubicTo(
@@ -635,14 +678,14 @@ class _RoutePolylinePainter extends CustomPainter {
 // 2) شاشة اختيار وتحديد الموقع على الخريطة (A2ZMapPickerSheet)
 // ============================================================
 class A2ZMapPickerSheet extends StatefulWidget {
-  final double initialLat;
-  final double initialLng;
+  final double? initialLat;
+  final double? initialLng;
   final ValueChanged<({double lat, double lng})> onConfirm;
 
   const A2ZMapPickerSheet({
     super.key,
-    this.initialLat = kYemenDefaultLat,
-    this.initialLng = kYemenDefaultLng,
+    this.initialLat,
+    this.initialLng,
     required this.onConfirm,
   });
 
@@ -658,8 +701,8 @@ class _A2ZMapPickerSheetState extends State<A2ZMapPickerSheet> {
   @override
   void initState() {
     super.initState();
-    _lat = widget.initialLat;
-    _lng = widget.initialLng;
+    _lat = widget.initialLat ?? kYemenDefaultLat;
+    _lng = widget.initialLng ?? kYemenDefaultLng;
   }
 
   @override
@@ -846,6 +889,9 @@ class _A2ZMapPickerSheetState extends State<A2ZMapPickerSheet> {
 // ============================================================
 // 3) كود الاستلام الدوار والباركود الآمن (CustomerRollingPinQrSheet)
 // ============================================================
+// ============================================================
+// 3) رمز تأكيد الاستلام الآمن (QR + رمز مرتبط بالطلب)
+// ============================================================
 class CustomerRollingPinQrSheet extends StatefulWidget {
   final String orderCode;
   final String initialPin;
@@ -853,7 +899,7 @@ class CustomerRollingPinQrSheet extends StatefulWidget {
   const CustomerRollingPinQrSheet({
     super.key,
     required this.orderCode,
-    this.initialPin = '4829',
+    required this.initialPin,
   });
 
   @override
@@ -862,41 +908,9 @@ class CustomerRollingPinQrSheet extends StatefulWidget {
 }
 
 class _CustomerRollingPinQrSheetState extends State<CustomerRollingPinQrSheet> {
-  late int _remainingSeconds;
-  late String _currentPin;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _remainingSeconds = 300; // 5 دقائق عد تنازلي
-    _currentPin = widget.initialPin;
-    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) return;
-      setState(() {
-        if (_remainingSeconds > 1) {
-          _remainingSeconds--;
-        } else {
-          _remainingSeconds = 300;
-          // تدوير الرمز الآمن تلقائياً
-          _currentPin = (1000 + math.Random().nextInt(9000)).toString();
-        }
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final progress = _remainingSeconds / 300.0;
-    final mins = _remainingSeconds ~/ 60;
-    final secs = _remainingSeconds % 60;
-
+    final validPin = RegExp(r'^\d{4}$').hasMatch(widget.initialPin);
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: const BoxDecoration(
@@ -915,6 +929,7 @@ class _CustomerRollingPinQrSheetState extends State<CustomerRollingPinQrSheet> {
               ),
               IconButton(
                 icon: const Icon(Icons.close),
+                tooltip: 'إغلاق',
                 onPressed: () => Navigator.pop(context),
               ),
             ],
@@ -926,172 +941,114 @@ class _CustomerRollingPinQrSheetState extends State<CustomerRollingPinQrSheet> {
             style: TextStyle(fontSize: 12, color: A2Z.ink3Of(context)),
           ),
           const SizedBox(height: 18),
-
-          // كود QR مرسوم بجودة عالية
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: A2Z.primaryContainer, width: 1.5),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0A0A1F44),
-                  blurRadius: 10,
-                  offset: Offset(0, 4),
-                ),
-              ],
-            ),
-            child: SizedBox(
-              width: 160,
-              height: 160,
-              child: CustomPaint(
-                painter: _QrCanvasPainter(
-                  data: 'A2Z:${widget.orderCode}:$_currentPin',
+          // merge(v16.53.1): بنية main — رمز ثابت مرتبط بالطلب (يصدره الخادم مع رحلة
+          // التوصيل) + QR حقيقي قابل للمسح + حالة «الرمز غير متاح»؛ حُذف العدّاد الدوّار
+          // المحلي (5 دقائق/_QrCanvasPainter) لأنه لم يعد مطابقاً لعقد الخادم. تُطبَّق
+          // فوقها رموز A2Z وأوزان فرعنا (v16.46.2) بدل hex/الأوزان 900.
+          if (validPin) ...[
+            // كود QR حقيقي قابل للمسح داخل بطاقتنا
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: A2Z.primaryContainer, width: 1.5),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0A0A1F44),
+                    blurRadius: 10,
+                    offset: Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: SizedBox(
+                width: 160,
+                height: 160,
+                child: QrVisual(
+                  text: 'A2Z:${widget.orderCode}:${widget.initialPin}',
+                  size: 160,
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-
-          // مربع الرمز الدوار المكون من 4 أرقام
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF0F7FF),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: A2Z.primary, width: 1.5),
+            const SizedBox(height: 16),
+            // مربع الرمز المكوّن من 4 أرقام
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0F7FF),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: A2Z.primary, width: 1.5),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    widget.initialPin,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.w600,
+                      fontSize: 28,
+                      letterSpacing: 8,
+                      color: A2Z.gradC,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.copy,
+                      size: 20,
+                      color: A2Z.primary,
+                    ),
+                    tooltip: 'نسخ الرمز',
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: widget.initialPin));
+                      toast(context, 'تم نسخ رمز الاستلام الآمن');
+                    },
+                  ),
+                ],
+              ),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                Icon(Icons.verified_user_rounded, size: 16, color: A2Z.okOf(context)),
+                const SizedBox(width: 6),
                 Text(
-                  _currentPin,
-                  style: const TextStyle(
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.w600,
-                    fontSize: 28,
-                    letterSpacing: 8,
-                    color: A2Z.gradC,
+                  'رمز ثابت مرتبط بالطلب — صالح حتى تأكيد الاستلام',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: A2Z.ink3Of(context),
+                    fontWeight: FontWeight.w700,
                   ),
-                ),
-                IconButton(
-                  icon: const Icon(
-                    Icons.copy,
-                    size: 20,
-                    color: A2Z.primary,
-                  ),
-                  tooltip: 'نسخ الرمز',
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: _currentPin));
-                    toast(context, 'تم نسخ رمز الاستلام الآمن');
-                  },
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 12),
-
-          // حلقة العد التنازلي للتجديد التلقائي
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  value: progress,
-                  strokeWidth: 2.5,
-                  color: A2Z.primary,
-                  backgroundColor: const Color(0xFFE2E8F0),
-                ),
+            const SizedBox(height: 4),
+            Text(
+              'رقم الطلب: ${widget.orderCode}',
+              style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
+            ),
+          ] else
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: A2Z.badSoftOf(context),
+                borderRadius: BorderRadius.circular(12),
               ),
-              const SizedBox(width: 8),
-              Text(
-                'يتجدد الرمز تلقائياً خلال ${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: A2Z.ink3Of(context),
-                  fontWeight: FontWeight.w700,
-                ),
+              child: Text(
+                'رمز الاستلام غير متاح لهذا الطلب حالياً. حدّث الطلب أو تواصل مع الدعم؛ لا تستخدم رمزاً بديلاً.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: A2Z.destructiveOf(context), height: 1.5),
               ),
-            ],
-          ),
-          const SizedBox(height: 16),
+            ),
+          const SizedBox(height: 4),
         ],
       ),
     );
   }
 }
-
-class _QrCanvasPainter extends CustomPainter {
-  final String data;
-  _QrCanvasPainter({required this.data});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final darkPaint = Paint()..color = const Color(0xFF0A0F1E);
-    final lightPaint = Paint()..color = Colors.white;
-
-    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), lightPaint);
-
-    final blockSize = size.width / 15.0;
-
-    // مربعات التحديد الثلاثة في الزوايا
-    _drawFinderPattern(canvas, darkPaint, 0, 0, blockSize);
-    _drawFinderPattern(
-      canvas,
-      darkPaint,
-      size.width - 7 * blockSize,
-      0,
-      blockSize,
-    );
-    _drawFinderPattern(
-      canvas,
-      darkPaint,
-      0,
-      size.height - 7 * blockSize,
-      blockSize,
-    );
-
-    // شبكة نقاط عشوائية حتمية تمثل البيانات
-    final hash = data.hashCode.abs();
-    for (int r = 0; r < 15; r++) {
-      for (int c = 0; c < 15; c++) {
-        final isFinder =
-            (r < 7 && c < 7) || (r < 7 && c >= 8) || (r >= 8 && c < 7);
-        if (isFinder) continue;
-
-        if (((hash >> ((r * 15 + c) % 30)) & 1) == 1 || (r + c) % 3 == 0) {
-          canvas.drawRect(
-            Rect.fromLTWH(c * blockSize, r * blockSize, blockSize, blockSize),
-            darkPaint,
-          );
-        }
-      }
-    }
-  }
-
-  void _drawFinderPattern(
-    Canvas canvas,
-    Paint paint,
-    double x,
-    double y,
-    double b,
-  ) {
-    canvas.drawRect(Rect.fromLTWH(x, y, 7 * b, 7 * b), paint);
-    canvas.drawRect(
-      Rect.fromLTWH(x + b, y + b, 5 * b, 5 * b),
-      Paint()..color = Colors.white,
-    );
-    canvas.drawRect(Rect.fromLTWH(x + 2 * b, y + 2 * b, 3 * b, 3 * b), paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _QrCanvasPainter oldDelegate) =>
-      oldDelegate.data != data;
-}
-
 // ============================================================
 // 4) ماسح الكاميرا الذكي للـ QR والباركود (A2ZQrScannerSheet)
 // ============================================================
@@ -1112,7 +1069,9 @@ class A2ZQrScannerSheet extends StatefulWidget {
 class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
     with SingleTickerProviderStateMixin {
   late AnimationController _laserAnim;
+  late MobileScannerController _scannerController;
   bool _flashOn = false;
+  bool _scanHandled = false;
   final TextEditingController _manualCtrl = TextEditingController();
 
   /// v16.9: فك حمولة EMVCo MPM (نمط جيب وكاش ONE) — كود التاجر داخل الرمز
@@ -1120,7 +1079,21 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
   void _submitManual() {
     final val = _manualCtrl.text.trim();
     if (val.isEmpty) return;
-    String result = val;
+    _completeScan(val);
+  }
+
+  void _handleCapture(BarcodeCapture capture) {
+    if (_scanHandled) return;
+    final value = capture.barcodes
+        .map((barcode) => barcode.rawValue ?? '')
+        .firstWhere((raw) => raw.trim().isNotEmpty, orElse: () => '');
+    if (value.trim().isNotEmpty) _completeScan(value.trim());
+  }
+
+  void _completeScan(String val) {
+    if (_scanHandled || val.trim().isEmpty) return;
+    _scanHandled = true;
+    String result = val.trim();
     final tags = EmvcoQr.parse(val);
     if (tags != null) {
       final info = EmvcoQr.merchantInfo(tags);
@@ -1152,11 +1125,16 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
       vsync: this,
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
+    _scannerController = MobileScannerController(
+      detectionSpeed: DetectionSpeed.noDuplicates,
+      facing: CameraFacing.back,
+    );
   }
 
   @override
   void dispose() {
     _laserAnim.dispose();
+    _scannerController.dispose();
     _manualCtrl.dispose();
     super.dispose();
   }
@@ -1186,7 +1164,14 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
               _flashOn ? Icons.flash_on : Icons.flash_off,
               color: _flashOn ? A2Z.gold : Colors.white70, // v16.42: ذهب الهوية بدل amber
             ),
-            onPressed: () => setState(() => _flashOn = !_flashOn),
+            onPressed: () async {
+              try {
+                await _scannerController.toggleTorch();
+                if (mounted) setState(() => _flashOn = !_flashOn);
+              } catch (_) {
+                if (mounted) toast(context, 'الفلاش غير متاح على هذا الجهاز', error: true);
+              }
+            },
             tooltip: 'تشغيل الفلاش',
           ),
         ],
@@ -1208,7 +1193,23 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
                 ),
                 child: Stack(
                   children: [
-                    // زوايا التصويب الذهبية الأربعة — v16.42: ذهب الهوية A2Z.gold بدل كهرمان F59E0B الدخيل (النص «الإطار الذهبي» كان يناديه)
+                    Positioned.fill(
+                      child: MobileScanner(
+                        controller: _scannerController,
+                        onDetect: _handleCapture,
+                        errorBuilder: (context, error) => Container(
+                          color: const Color(0xFF111827),
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.all(18),
+                          child: Text(
+                            'تعذر تشغيل الكاميرا: ${error.errorCode.name}\nاستخدم الإدخال اليدوي أدناه.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white70, fontSize: 12),
+                          ),
+                        ),
+                      ),
+                    ),
+                    // زوايا التصويب الذهبية الأربعة على معاينة الكاميرا.
                     const Positioned(
                       top: 0,
                       left: 0,
@@ -1259,7 +1260,7 @@ class _A2ZQrScannerSheetState extends State<A2ZQrScannerSheet>
                       left: 0,
                       right: 0,
                       child: Text(
-                        'ثبّت الكود داخل الإطار الذهبي...',
+                        'وجّه الكاميرا نحو الرمز...',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: A2Z.goldLight, // v16.42: ذهب الهوية الفاتح

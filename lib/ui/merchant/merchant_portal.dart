@@ -16,6 +16,7 @@ import '../../state/app_state.dart';
 import '../common/image_pick_sheet.dart';
 import '../common/media_helpers.dart';
 import '../common/widgets.dart';
+import '../common/geo_qr_views.dart';
 import '../design/a2z_responsive.dart';
 import '../common/sheets.dart';
 import '../common/premium.dart';
@@ -27,6 +28,16 @@ import 'merchant_suppliers_payouts_view.dart';
 import 'merchant_supply_procurement_view.dart';
 import 'merchant_sales_analytics_view.dart';
 import 'merchant_staff_view.dart';
+// شاشات التاجر الخادمية — تظهر فقط عند جلسة خادم متصلة (hasServerSession)
+import 'server_products_view.dart';
+import 'merchant_categories_view.dart';
+import 'merchant_inventory_locations_view.dart';
+import 'merchant_purchase_orders_view.dart';
+import 'merchant_supplier_invoices_view.dart';
+import 'merchant_branches_view.dart';
+import 'merchant_supply_workspace_view.dart';
+import 'merchant_refunds_view.dart';
+import 'merchant_chat_discount_view.dart';
 // v16.18: صندوق وارد دردشات الزبائن — ردود الفريق بصلاحيات المالك
 import 'merchant_chat_inbox_view.dart';
 // v16.17.1 نظام ١-٢-٣: ثلاث شاشات Scaffold مستقلة تماماً — لا شاشة مدمجة
@@ -180,14 +191,15 @@ class _MerchantPortalState extends State<MerchantPortal> {
 
 /// نسخ رابط المتجر وكوده إلى الحافظة فعلياً (بدل رسالة شكلية)
 Future<void> _copyStoreLink(BuildContext context, Store store) async {
-  final text = 'https://a2z.market/s/${store.id}\nكود المتجر: STR-${store.id.toString().padLeft(4, '0')}\n${store.name}';
+  final storeRef = store.remoteId ?? store.id.toString();
+  final text = 'https://a2z.market/s/$storeRef\nكود المتجر: STR-$storeRef\n${store.name}';
   try {
     await Clipboard.setData(ClipboardData(text: text));
     if (!context.mounted) return;
     toast(context, 'تم نسخ الرابط وكود المتجر');
   } catch (_) {
     if (!context.mounted) return;
-    toast(context, 'تعذر النسخ إلى الحافظة — الرابط: https://a2z.market/s/${store.id}', error: true);
+    toast(context, 'تعذر النسخ إلى الحافظة — الرابط: https://a2z.market/s/${store.remoteId ?? store.id}', error: true);
   }
 }
 
@@ -1674,6 +1686,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
       toast(context, 'لا يوجد متجر بعد — سجّل منشأتك أولاً', error: true);
       return;
     }
+    final app = context.read<AppState>();
     showDialog(
       context: context,
       barrierLabel: 'إغلاق',
@@ -1683,7 +1696,8 @@ class _MerchantHomeState extends State<_MerchantHome> {
           children: [
             Icon(Icons.location_on_rounded, color: A2Z.brandTextOf(context)),
             const SizedBox(width: 8),
-      Expanded(child: Text('موقع الفرع والخريطة ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: A2Z.inkOf(context)))),
+            // merge(v16.53.1): تباعد main + وزن فرعنا 600 (تمريرة التصميم v16.46.2)
+            Expanded(child: Text('موقع الفرع والخريطة ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: A2Z.inkOf(context)))),
           ],
         ),
         content: Column(
@@ -1695,7 +1709,9 @@ class _MerchantHomeState extends State<_MerchantHome> {
             Text('المدينة / المنطقة: ${store.city}', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
             const SizedBox(height: 6),
             Text(
-              'الإحداثيات الجغرافية المسجلة: ${store.lat?.toStringAsFixed(4) ?? "—"}° N, ${store.lng?.toStringAsFixed(4) ?? "—"}° E',
+              store.lat != null && store.lng != null
+                  ? 'الإحداثيات الجغرافية المسجلة: ${store.lat!.toStringAsFixed(4)}° N, ${store.lng!.toStringAsFixed(4)}° E'
+                  : 'الإحداثيات الجغرافية المسجلة: —° N, —° E',
               style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: A2Z.inkSoftOf(context)),
             ),
             const SizedBox(height: 6),
@@ -1717,7 +1733,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
                     Icon(Icons.map_outlined, size: 36, color: A2Z.brandTextOf(context)),
                     const SizedBox(height: 4),
                     Text(
-                      'تحديد الموقع من الخريطة سيُحفظ عند الاتصال — لا يُحفظ أي إحداثي من هذه النافذة',
+                      'تحديد الموقع من الخريطة يُحفظ في حساب المتجر على الخادم ويُستخدم للتحقق من نطاق التوصيل',
                       style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontWeight: FontWeight.bold),
                       textAlign: TextAlign.center,
                     ),
@@ -1728,9 +1744,32 @@ class _MerchantHomeState extends State<_MerchantHome> {
           ],
         ),
         actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('إغلاق'),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+          FilledButton.icon(
+            onPressed: store.remoteId == null
+                ? null
+                : () {
+                    Navigator.pop(ctx);
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => A2ZMapPickerSheet(
+                        initialLat: store.lat ?? kYemenDefaultLat,
+                        initialLng: store.lng ?? kYemenDefaultLng,
+                        onConfirm: (point) async {
+                          final result = await app.updateRemoteStoreLocation(
+                            store: store,
+                            lat: point.lat,
+                            lng: point.lng,
+                          );
+                          if (context.mounted) toast(context, result.message, error: !result.ok);
+                        },
+                      ),
+                    );
+                  },
+            icon: const Icon(Icons.my_location_rounded),
+            label: const Text('تحديث موقع GPS'),
           ),
         ],
       ),
@@ -1742,7 +1781,8 @@ class _MerchantHomeState extends State<_MerchantHome> {
       toast(context, 'لا يوجد متجر بعد — سجّل منشأتك أولاً', error: true);
       return;
     }
-    final link = 'https://a2z.market/s/${store.id}';
+    final publicStoreId = store.remoteId ?? store.id.toString();
+    final link = 'https://a2z.market/s/$publicStoreId';
     showDialog(
       context: context,
       barrierLabel: 'إغلاق',
@@ -1759,7 +1799,7 @@ class _MerchantHomeState extends State<_MerchantHome> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('رابط متجرك المباشر للتسوق والطلبات — وكود المتجر: STR-${store.id.toString().padLeft(4, '0')}', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
+            Text('رابط متجرك المباشر للتسوق والطلبات — كود المتجر: STR-${(store.remoteId ?? store.id.toString())}', style: TextStyle(fontSize: 12, color: A2Z.inkSoftOf(context))),
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -2459,7 +2499,8 @@ class _LatestOrderTile extends StatelessWidget {
                   const SizedBox(height: 3),
                   // v16.29.1 (QA): توحيد المبلغ مع بطاقة الطلب — grandTotal (شامل التوصيل) بتسمية صريحة
                   Text(
-                    'الإجمالي شامل التوصيل: ${Money.fmt(order.grandTotal, withSymbol: true)}',
+                    // merge(v16.53.1): عملة الطلب من main (عرض فقط) + وزن فرعنا 600
+                    'الإجمالي شامل التوصيل: ${Money.fmt(order.grandTotal, withSymbol: true, cur: order.currency)}',
                     style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
                   ),
                   Text('الدفع: ${order.isPrepaid ? "محفظة" : "نقدي"}', style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context))),
@@ -4644,7 +4685,7 @@ class _FullOrderCard extends StatelessWidget {
               decoration: BoxDecoration(color: A2Z.badSoftOf(context), borderRadius: BorderRadius.circular(10)),
               child: Text(
                 order.isPrepaid
-                    ? 'سيتم استرداد ${Money.fmt(order.grandTotal, withSymbol: true)} فوراً إلى محفظة العميل من حساب الأمانات وإعادة كافة الأصناف للمخزون.'
+                    ? 'سيتم استرداد ${Money.fmt(order.grandTotal, withSymbol: true, cur: order.currency)} فوراً إلى محفظة العميل من حساب الأمانات وإعادة كافة الأصناف للمخزون.'
                     : 'سيتم إلغاء الطلب وإعادة كافة الأصناف إلى مخزون المتجر.',
                 style: TextStyle(fontSize: 11.5, color: A2Z.destructiveOf(context), fontWeight: FontWeight.w700),
               ),
@@ -4788,7 +4829,8 @@ class _FullOrderCard extends StatelessWidget {
                 Expanded(
                   flex: 3,
                   child: Text(
-                    'الإجمالي شامل التوصيل: ${Money.fmt(order.grandTotal, withSymbol: true)}',
+                    // merge(v16.53.1): عملة الطلب من main (عرض فقط) + وزن فرعنا 600
+                    'الإجمالي شامل التوصيل: ${Money.fmt(order.grandTotal, withSymbol: true, cur: order.currency)}',
                     style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: A2Z.primary),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -4798,7 +4840,7 @@ class _FullOrderCard extends StatelessWidget {
                 Expanded(
                   flex: 2,
                   child: Text(
-                    'عمولة المنصة: ${Money.fmt(order.commission, withSymbol: true)}',
+                    'عمولة المنصة: ${Money.fmt(order.commission, withSymbol: true, cur: order.currency)}',
                     style: TextStyle(fontSize: 10.5, color: A2Z.inkSoftOf(context)),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -5708,24 +5750,37 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                 ),
                 const SizedBox(height: 14),
 
-                // زر التحويل للمحفظة الشخصية متعددة الجيوب — ألوان واعية بالثيم
-                Card(
-                  elevation: 1,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: A2Z.lineOf(context))),
-                  child: ListTile(
-                    leading: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(12)),
-                      child: Icon(Icons.switch_account_rounded, color: A2Z.brandTextOf(context)),
+                // v16.50 (طلب العميل): التسويات والتقارير داخل محفظة التاجر —
+                // جزء من لوحة تحكم النشاط لا شاشة منفصلة عنها
+                A2ZSettingsGroup(
+                  icon: Icons.receipt_long_rounded,
+                  title: 'التسويات والتقارير',
+                  subtitle: 'مطابقة أرصدة الفروع • تسوية المبيعات • تحليلات النشاط',
+                  tiles: [
+                    A2ZSettingsTile(
+                      icon: Icons.request_quote_outlined,
+                      title: 'التسويات اليومية وسحب الأرباح',
+                      subtitle: 'مطابقة أرصدة الفروع • تسوية المبيعات • تمويل المركز',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const MerchantReportsSettlementsView()),
+                      ),
                     ),
-          title: Text('التبديل إلى المحفظة الشخصية ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
-                    subtitle: Text('العودة إلى حسابك الشخصي والجيوب النقدية الأربعة (ريال، سعودي، دولار، ذهب)', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
-                    trailing: Icon(Icons.chevron_right_rounded, size: 20, color: A2Z.brandTextOf(context)),
-                    onTap: () {
-                      app.setPortal('client');
-           toast(context, 'تم التبديل إلى محفظتك الشخصية ');
-                    },
-                  ),
+                    // merge(v16.53.1): جهة main — بلاطة «تحليلات المبيعات» تغلق مجموعة
+                    // «التسويات والتقارير» (v16.50). جهة فرعنا كانت بقايا بطاقة «التبديل إلى
+                    // المحفظة الشخصية» القديمة أعلى المحفظة؛ main نقلها إلى أسفل المحفظة
+                    // (انظر «v16.50: التبديل للمحفظة الشخصية في أسفل المحفظة») ونُقل إليها
+                    // وزن فرعنا 600 هناك بدل تكرار البطاقة.
+                    A2ZSettingsTile(
+                      icon: Icons.analytics_outlined,
+                      title: 'تحليلات المبيعات',
+                      subtitle: 'إجمالي المبيعات وصافي الأرباح وتوزيع طرق الدفع',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => MerchantSalesAnalyticsView(initialStoreId: currentStore.id)),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 16),
 
@@ -5767,6 +5822,28 @@ class _MerchantWalletState extends State<_MerchantWallet> {
                       amount: e.opType == Ops.purchase || e.opType == Ops.cashDeposit || e.opType == Ops.deposit ? e.amount : -e.amount,
                       trailing: Dates.ago(e.createdAt),
                     )),
+                const SizedBox(height: 16),
+                // v16.50: التبديل للمحفظة الشخصية في أسفل المحفظة — لم يعد
+                // بطاقة بارزة أعلى الشاشة (كانت تعطي إحساس تطبيق منفصل)
+                Card(
+                  elevation: 1,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: A2Z.lineOf(context))),
+                  child: ListTile(
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(color: A2Z.softBgOf(context), borderRadius: BorderRadius.circular(12)),
+                      child: Icon(Icons.switch_account_rounded, color: A2Z.brandTextOf(context)),
+                    ),
+                    // merge(v16.53.1): الوزن 600 هو التعديل الوحيد لفرعنا على هذه البطاقة
+                    title: Text('التبديل إلى المحفظة الشخصية', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: A2Z.inkOf(context))),
+                    subtitle: Text('العودة إلى حسابك الشخصي والجيوب النقدية الأربعة (ريال، سعودي، دولار، ذهب)', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context))),
+                    trailing: Icon(Icons.chevron_right_rounded, size: 20, color: A2Z.brandTextOf(context)),
+                    onTap: () {
+                      app.setPortal('client');
+                      toast(context, 'تم التبديل إلى محفظتك الشخصية');
+                    },
+                  ),
+                ),
               ],
             );
           },
@@ -5993,6 +6070,14 @@ class _MerchantMore extends StatelessWidget {
                       subtitle: 'فتح وردية، جرد الدرج، تسليم المناوب وإغلاق الوردية',
                       onTap: push(const MerchantShiftHandoverView()),
                     ),
+                    // v16.50: دمج شاشات الخادم في مجموعاتها الطبيعية بدل مجموعة منفصلة
+                    if (app.hasServerSession)
+                      A2ZSettingsTile(
+                        icon: Icons.business_rounded,
+                        title: 'الفروع والمراكز',
+                        subtitle: 'عرض شجرتك وأرصدتها — فتح فرع تحت مركزك',
+                        onTap: push(const MerchantBranchesView()),
+                      ),
                   ],
                 ),
                 if (staff.isNotEmpty) ...[
@@ -6046,6 +6131,33 @@ class _MerchantMore extends StatelessWidget {
                       subtitle: 'إجمالي المبيعات وصافي الأرباح وتوزيع طرق الدفع',
                       onTap: push(MerchantSalesAnalyticsView(initialStoreId: primaryStore.id)),
                     ),
+                    // v16.50: عمليات الموردين الخادمية داخل قسم المال
+                    if (app.hasServerSession) ...[
+                      A2ZSettingsTile(
+                        icon: Icons.list_alt_outlined,
+                        title: 'أوامر الشراء',
+                        subtitle: 'طلبات الشراء من الموردين بإنشاء ومراجعة واستلام',
+                        onTap: push(const MerchantPurchaseOrdersView()),
+                      ),
+                      A2ZSettingsTile(
+                        icon: Icons.receipt_long_outlined,
+                        title: 'فواتير الموردين',
+                        subtitle: 'إصدار الفواتير وسدادها بقيد مالي موثق',
+                        onTap: push(const MerchantSupplierInvoicesView()),
+                      ),
+                      A2ZSettingsTile(
+                        icon: Icons.alt_route_rounded,
+                        title: 'توريد مبيعات الفروع',
+                        subtitle: 'طلب توريد رصيد الفرع للمركز بموافقة مسؤول الصندوق',
+                        onTap: push(const MerchantSupplyWorkspaceView()),
+                      ),
+                      A2ZSettingsTile(
+                        icon: Icons.undo_rounded,
+                        title: 'الاسترداد والتغذية',
+                        subtitle: 'تحصيل بموافقة العميل • تغذية جيب عميل من رصيد الفرع',
+                        onTap: push(const MerchantRefundsView()),
+                      ),
+                    ],
                   ],
                 ),
                 FutureBuilder<List<StorePayoutRequest>>(
@@ -6134,6 +6246,33 @@ class _MerchantMore extends StatelessWidget {
                       subtitle: 'خيارات إضافية تظهر للعميل عند الطلب (حجم، صوص، تغليف)',
                       onTap: push(MerchantModifiersView(storeId: primaryStore.id)),
                     ),
+                    // v16.50: إدارة القائمة الخادمية داخل العمليات
+                    if (app.hasServerSession) ...[
+                      A2ZSettingsTile(
+                        icon: Icons.inventory_2_outlined,
+                        title: 'المنتجات والمسودات',
+                        subtitle: 'القائمة الكاملة • محرر المنتجات • مسودات ١-٢-٣ • التسعير',
+                        onTap: push(const ServerProductsView()),
+                      ),
+                      A2ZSettingsTile(
+                        icon: Icons.dashboard_outlined,
+                        title: 'الأقسام والفئات',
+                        subtitle: 'أقسام القائمة بترتيبها المحفوظ + فئات المنتجات',
+                        onTap: push(const MerchantCategoriesView(initialStoreId: null)),
+                      ),
+                      A2ZSettingsTile(
+                        icon: Icons.warehouse_rounded,
+                        title: 'مواقع المخزون والجرد',
+                        subtitle: 'سجل المواقع • الجرد الفعلي بالعد والاعتماد • توزيع الأصناف',
+                        onTap: push(const MerchantInventoryLocationsView()),
+                      ),
+                      A2ZSettingsTile(
+                        icon: Icons.chat_rounded,
+                        title: 'خصم المحادثة الموثق',
+                        subtitle: 'سعر خاص لزبون عبر خيط المتجر — 48 ساعة وحد استخدام واحد',
+                        onTap: push(const MerchantChatDiscountView()),
+                      ),
+                    ],
                   ],
                 ),
 

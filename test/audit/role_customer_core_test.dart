@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:a2z_horizon/core/format.dart';
 import 'package:a2z_horizon/data/models.dart' show Store;
+import 'package:a2z_horizon/data/engine_orders.dart' as eo;
 import 'package:a2z_horizon/ui/common/premium.dart' show PremiumNavBar;
 
 import 'package:a2z_horizon/ui/common/widgets.dart' as cw;
@@ -130,8 +131,29 @@ Future<Map<String, int>> oracle(
 }
 
 Future<void> goMarket(WidgetTester t) async {
+  await goHome(t);
   await tapAt(t, find.text('السوق').first);
   expect(find.byType(mk.MarketScreen), findsOneWidget);
+}
+
+/// v16.50 (طلب العميل): الأنشطة هي التبويب الأول — بعد التشغيل نصل
+/// للرئيسية بسحب PageView جهة اليمين (في RTL الصفحة التالية على اليسار)
+/// v16.52: الشريط الموحد صار في كل التبويبات — اكتشاف الرئيسية يكون
+/// بموضع التبويب (currentIndex == 1) وليس بوجود الشريط فقط
+Future<void> goHome(WidgetTester t) async {
+  final navs = find.byType(cw.A2ZBottomNav).evaluate();
+  if (navs.isNotEmpty) {
+    final nav = navs.first.widget as cw.A2ZBottomNav;
+    if (nav.currentIndex == 1) return; // في الرئيسية أصلاً
+  }
+  await t.drag(find.byType(PageView).first, const Offset(420, 0));
+  await t.pump(const Duration(milliseconds: 380));
+  await rest(t, rounds: 8);
+  expect(
+    find.byType(cw.A2ZBottomNav),
+    findsOneWidget,
+    reason: 'السحب من الأنشطة يصل إلى الرئيسية',
+  );
 }
 
 Future<void> openStore(WidgetTester t, String name) async {
@@ -196,6 +218,8 @@ void main() {
     final d = (await t.runAsync(() => bootDevice(id: 'c1', role: 'CLIENT')))!;
     addTearDown(d.dispose);
     await pumpApp(t, d);
+    // v16.50: الأنشطة أول تبويب — الوصول إلى الرئيسية بالسحب
+    await goHome(t);
     expect(d.app.me?.id, uid);
     await snap(t, 'customer_home_default');
     final fp0 = await t.runAsync(d.fingerprint);
@@ -351,7 +375,16 @@ void main() {
           reason: 'اختيار الفئة يطبق على شاشة الفواتير',
         );
       }
-      await back(t, times: 2);
+      // v16.50: الرجوع يغلق ما فُتح فقط (صفحة/ورقة) — رجوع إضافي فوق جذر
+      // البوابة يُفعّل PopScope فينتقل إلى التبويب الأول (الأنشطة) بلا داعٍ
+      for (var b = 0;
+          b < 3 &&
+              (pagesOn(t).isNotEmpty ||
+                  overlaysOn(t).isNotEmpty ||
+                  find.byType(Scaffold).evaluate().length > baseScaffolds);
+          b++) {
+        await back(t);
+      }
       final changed = await t.runAsync(d.fingerprint) != before;
       debugPrint('CONTROL «$c» -> closed=${closed()} dbChanged=$changed');
       expect(opened, isNotEmpty, reason: '«$c» يفتح شاشة/ورقة');
@@ -381,41 +414,53 @@ void main() {
       reason: 'سجل القيود لا يعرض قيود مستخدم آخر',
     );
     await snap(t, 'customer_activities_orders');
-    const bar = {
-      'السجل المالي': wp.LedgerPage,
-      'المعادن': wp.MetalsPage,
-      'المكافآت': wp.RewardsPage,
-      'حسابي': wp.AccountPage,
-    };
-    for (final e in bar.entries) {
-      await tapAt(t, find.text(e.key).first);
-      expect(
-        find.byType(e.value),
-        findsOneWidget,
-        reason: 'شريط الأنشطة يفتح ${e.key}',
-      );
-      await snap(
-        t,
-        'customer_activities_${e.key == 'السجل المالي'
-            ? 'ledger'
-            : e.key == 'المعادن'
-            ? 'metals'
-            : e.key == 'المكافآت'
-            ? 'rewards'
-            : 'account'}',
-      );
-      await back(t);
-    }
-    // الرجوع من الأنشطة: شريط الأنشطة بلا زر «الرئيسية»، فزر/إيماءة الرجوع
-    // في النظام يجب أن تعيد إلى الرئيسية (قبل الإصلاح كانت تبقي المستخدم
-    // في الأنشطة أو تخرج من التطبيق) — دليل العودة: شريط التنقل الرئيسي
-    await back(t);
+    // v16.52 (طلب العميل): الشريط السفلي الموحد في كل التبويبات — شريط
+    // إجراءات الأنشطة القديم (السجل المالي/المعادن/المكافآت/حسابي) حُذف،
+    // وبطاقات الإجراءات (انضم بنشاطك/دخول الفريق/شبكة واي فاي/شركة توصيل)
+    // أصبحت في أعلى صفحة الأنشطة نفسها
+    await tapAt(t, find.text('الرئيسية').first);
+    await rest(t, rounds: 8);
     expect(
-      find.byType(cw.A2ZBottomNav),
-      findsOneWidget,
-      reason: 'الرجوع من الأنشطة يعيد إلى الرئيسية',
+      (find.byType(cw.A2ZBottomNav).evaluate().first.widget
+              as cw.A2ZBottomNav)
+          .currentIndex,
+      1,
+      reason: 'زر الرئيسية من الأنشطة يصل للرئيسية',
     );
-    await snap(t, 'customer_back_to_home');
+    await snap(t, 'customer_activities_home_via_nav');
+    await tapAt(t, find.text('الأنشطة').first);
+    await rest(t, rounds: 8);
+    for (final card in [
+      'انضم بنشاطك',
+      'دخول الفريق',
+      'سجّل شبكة واي فاي',
+      'سجّل غرفة توصيل',
+    ]) {
+      expect(
+        find.text(card),
+        findsWidgets,
+        reason: '«$card» ظاهر في صفحة الأنشطة (بالبطاقات العلوية)',
+      );
+    }
+    await snap(t, 'customer_activities_cards_on_top');
+    // v16.50 (طلب العميل): الأنشطة هي الأولى الآن — زر «تسوق الآن» فيها
+    // يفتح السوق، والرجوع من السوق يعيد إليها
+    await tapAt(t, find.text('تسوق الآن').first);
+    await rest(t, rounds: 8);
+    expect(find.byType(mk.MarketScreen), findsOneWidget);
+    await back(t);
+    await rest(t, rounds: 12);
+    expect(
+      find.byType(mk.MarketScreen),
+      findsNothing,
+      reason: 'الرجوع من السوق يغادر السوق',
+    );
+    expect(
+      find.text('تسوق الآن'),
+      findsWidgets,
+      reason: 'الرجوع من السوق يعيد إلى الأنشطة (التبويب الأول)',
+    );
+    await snap(t, 'customer_back_to_activities');
 
     restore();
     expect(auditErrors, isEmpty);
@@ -726,6 +771,9 @@ void main() {
     await openCheckout(t);
     var o = await oracle(d);
     debugPrint('ORACLE delivery: $o');
+    // v16.51: رسوم المنصة على العميل 0.5% لطلبات التوصيل — من نفس دالة المحرك
+    final cFee =
+        eo.customerDeliveryPlatformFee(o['total']!, isDelivery: true);
     // v16.30: طريقة الدفع صارت قائمة منسدلة وقيمتها الافتراضية «من رصيدي» —
     // لا حاجة لفتحها وإلا حجبت القائمة زر «مراجعة الطلب» فلم تُفتح الفاتورة
     expect(
@@ -806,16 +854,17 @@ void main() {
     ));
     expect(je, hasLength(1), reason: 'قيد واحد للطلب');
     expect(je.first['dr'], je.first['cr'], reason: 'مدين = دائن');
-    expect(je.first['dr'], o['grand']);
+    expect(je.first['dr'], (o['grand']!) + cFee,
+        reason: 'v16.51: القيد يشمل رسم المنصة 0.5% للتوصيل');
     expect(
       await pocket(d),
-      bal0 - o['grand']!,
-      reason: 'الجيب ينقص بمبلغ الطلب مرة واحدة',
+      bal0 - ((o['grand']!) + cFee),
+      reason: 'الجيب ينقص بمبلغ الطلب + رسم المنصة مرة واحدة',
     );
     expect(
-      find.text('${Money.fmt(o['grand']!)} ر.ي'),
+      find.text('${Money.fmt(((o['grand']!) + cFee))} ر.ي'),
       findsOneWidget,
-      reason: 'الإجمالي المدفوع على الشاشة',
+      reason: 'الإجمالي المدفوع على الشاشة (مع رسم المنصة)',
     );
     expect(
       await d.count(
@@ -846,6 +895,9 @@ void main() {
     await tapAt(t, find.text('تطبيق').first);
     await rest(t, rounds: 8);
     o = await oracle(d, coupon: 'A2Z10');
+    // v16.51: رسم المنصة يُحسب من مجموع هذا الطلب (بعد الخصم)
+    final cFee2 =
+        eo.customerDeliveryPlatformFee(o['total']!, isDelivery: true);
     expect(o['discount'], greaterThan(0));
     expect(
       find.text('${Money.fmt(o['grand']!)} ر.ي'),
@@ -867,8 +919,8 @@ void main() {
     expect(ord2['deliveryFee'], o['fee']);
     expect(
       await pocket(d),
-      bal1 - o['grand']!,
-      reason: 'الخصم يُطرح فعلياً من المحفظة',
+      bal1 - ((o['grand']!) + cFee2),
+      reason: 'الخصم يُطرح فعلياً من المحفظة (مع رسم المنصة 0.5%)',
     );
     await tapAt(t, find.text('متابعة التسوق').first);
 
@@ -1050,7 +1102,8 @@ void main() {
     );
     expect(
       (pD['grandYer'] as int) - (p8['grandYer'] as int),
-      pD['deliveryFee'] as int,
+      // v16.51: الفرق = الأجرة + رسم المنصة 0.5% (للتوصيل فقط)
+      (pD['deliveryFee'] as int) + (pD['customerPlatformFee'] as int),
     );
     final badType = await t.runAsync(
       () => eng2.checkout(
@@ -1192,13 +1245,14 @@ void main() {
       expect(flag, isTrue, reason: 'علم «شوهد التلميح» محفوظ');
       await snap(t, 'customer_swipe_hint');
 
-      // مغادرة الرئيسية إلى السوق تغلق التلميح، وشريط السوق يبقى قابلاً للضغط كاملاً
-      await tapAt(t, find.text('السوق').first);
+      // v16.50: مغادرة التبويب الأول (الأنشطة) إلى السوق تغلق التلميح — عبر
+      // زر «تسوق الآن» في شاشة الأنشطة (التنقل الجانبي بالسحب متاح أيضاً)
+      await tapAt(t, find.text('تسوق الآن').first);
       await rest(t, rounds: 8);
       expect(
         find.byType(SnackBar),
         findsNothing,
-        reason: 'مغادرة الرئيسية تغلق التلميح',
+        reason: 'مغادرة الأنشطة تغلق التلميح',
       );
       for (final label in const [
         'السلة',
@@ -1220,13 +1274,28 @@ void main() {
           reason: '«$label» في شريط السوق قابل للضغط',
         );
       }
-      // شريط السوق بلا زر «الرئيسية» (بالتصميم): زر/إيماءة الرجوع تعيد إلى الرئيسية
+      // شريط السوق بلا زر «الرئيسية» (بالتصميم): زر/إيماءة الرجوع تعيد إلى
+      // الأنشطة — التبويب الأول (v16.50 بطلب العميل)
       await back(t);
       await rest(t, rounds: 20);
       expect(
+        find.text('تسوق الآن'),
+        findsWidgets,
+        reason: 'الرجوع من السوق يعيد إلى الأنشطة (التبويب الأول)',
+      );
+      // v16.52: الشريط الموحد صار في كل التبويبات (طلب العميل) — الاكتشاف
+      // بوجوده لم يعد دليلاً على الرئيسية؛ الدليل هو موضع التبويب الحالي
+      expect(
         find.byType(cw.A2ZBottomNav),
         findsOneWidget,
-        reason: 'الرجوع من السوق يعيد إلى الرئيسية',
+        reason: 'الشريط الموحد يظهر في الأنشطة أيضاً (v16.52)',
+      );
+      expect(
+        (find.byType(cw.A2ZBottomNav).evaluate().first.widget
+                as cw.A2ZBottomNav)
+            .currentIndex,
+        0,
+        reason: 'الرجوع من السوق يعيد إلى الأنشطة (التبويب الأول)',
       );
       expect(
         find.byType(SnackBar),

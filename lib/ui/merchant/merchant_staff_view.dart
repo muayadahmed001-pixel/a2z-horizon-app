@@ -10,7 +10,9 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
-import 'merchant_staff_server_view.dart';
+// merge(v16.53.1): ServerStaffView من main (v16.49–v16.51) بدل MerchantStaffServerView
+// بفرعنا — انظر بوابة العرض في build أدناه.
+import 'server_staff_view.dart';
 
 class MerchantStaffView extends StatefulWidget {
   final int? initialStoreId;
@@ -235,6 +237,28 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                         return;
                       }
                       try {
+                        // v16.51: إن كان الهاتف لحساب قائم نضيفه للفريق مباشرة
+                        // (دعوة محلية) بدل إنشاء حساب جديد مرفوض لهاتف مسجل
+                        final existingUser = await app.repo.userByPhone(phoneCtrl.text.trim());
+                        if (existingUser != null) {
+                          final r = await app.repo.assignStaffRole(
+                            ownerId: app.me!.id,
+                            storeId: targetStoreId!,
+                            phone: phoneCtrl.text.trim(),
+                            roleType: roleType,
+                            canViewSales: canSales,
+                            canWalletTransfer: canTransfer,
+                            canWalletWithdraw: canWithdraw,
+                            canSettlement: canSettle,
+                            canReplyChat: canChat,
+                          );
+                          if (!r.ok) throw Exception(r.message);
+                          if (!ctx.mounted) return;
+                          Navigator.pop(ctx);
+                          toast(context, 'تمت إضافة ${existingUser.name} إلى فريق الفرع بنجاح');
+                          setState(() {});
+                          return;
+                        }
                         await app.repo.createStaffAccount(
                           ownerId: app.me!.id,
                           storeId: targetStoreId!,
@@ -509,14 +533,16 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
     );
   }
 
-  // إزالة دور موظف (سحب صلاحية الدخول إلى بوابة العمل) — بتأكيد وخطر واضح
-  Future<void> _confirmRemoveRole(BuildContext context, StaffMemberInfo s) async {
+  // حذف موظف من الفريق (حذف تسجيل عضويته في merchant_roles) — بتأكيد وخطورة واضحة.
+  // حساب الموظف الشخصي يبقى في A2Z لكنه يفقد دخول بوابة العمل لهذا الفرع فوراً.
+  Future<void> _confirmDeleteMember(BuildContext context, StaffMemberInfo s) async {
     final app = context.read<AppState>();
+    final storeLabel = s.storeName.isNotEmpty ? s.storeName : 'المركز الرئيسي';
     final ok = await A2ZDialogs.confirm(
       context,
-      title: 'إزالة دور الموظف',
-      message: 'سيُسحب دور «${_roleLabel(s.roleType)}» من ${s.name} في ${s.storeName.isNotEmpty ? s.storeName : "المركز الرئيسي"}. لن يتمكن بعدها من الدخول إلى بوابة العمل بهذا الدور.',
-      confirmLabel: 'إزالة الدور',
+      title: 'حذف الموظف من الفريق',
+      message: 'سيُحذف «${s.name}» (${_roleLabel(s.roleType)}) من فريق $storeLabel ويفقد الدخول إلى بوابة العمل فوراً. يبقى حسابه الشخصي في A2Z كما هو.',
+      confirmLabel: 'حذف من الفريق',
       cancelLabel: 'تراجع',
       danger: true,
       icon: Icons.person_remove_rounded,
@@ -528,18 +554,18 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
       final entryId = row?['id'] as int?;
       if (entryId == null) {
         if (!context.mounted) return;
-        toast(context, 'لم يُعثر على تسجيل الدور — ربما أُزيل مسبقاً', error: true);
+        toast(context, 'لم يُعثر على تسجيل العضوية — ربما حُذفت مسبقاً', error: true);
         setState(() {});
         return;
       }
       await app.repo.removeStaffRole(entryId);
       if (!context.mounted) return;
-      toast(context, 'أُزيل دور الموظف من ${s.storeName.isNotEmpty ? s.storeName : "المركز الرئيسي"}');
+      toast(context, 'حُذف «${s.name}» من فريق $storeLabel');
       app.bump();
       setState(() {});
     } catch (_) {
       if (!context.mounted) return;
-      toast(context, 'تعذر إزالة الدور — أعد المحاولة', error: true);
+      toast(context, 'تعذر حذف الموظف — أعد المحاولة', error: true);
     }
   }
 
@@ -547,14 +573,15 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
 
-    // v16.46.1: مالك مع جلسة خادم حية → إدارة الفريق بعقد الدعوات الخادمي
-    // (staff-team/staff-invite/remove-staff) — النمط الموثق بموافقة الموظف.
-    // الوضع المحلي بلا خادم يبقى على الإدارة المحلية كما هي
-    final isOwner = app.apiMerchantRoles.any((r) => r['role'] == 'OWNER');
-    if (app.serverOnline && isOwner) {
-      return const MerchantStaffServerView();
+    // merge(v16.53.1): الجلسة الخادمية الحية → ServerStaffView من main (v16.49–v16.51):
+    // أحدث وأكمل من MerchantStaffServerView بفرعنا — يغطي عقد الدعوات v3 نفسه
+    // (staff-team/invite/respond/cancel/grant-review/remove-staff) + الإضافة اليدوية
+    // (v16.50) + تعديل الدور + تبويب «دعواتي» للموظف غير المالك. نُبقي تحسّنَ فرعنا:
+    // شرط «الخادم متصل» (serverOnline) فيسقط القسم إلى الإدارة المحلية عند انقطاع
+    // الخادم بدل شاشة خطأ؛ ولم نُبقِ قيد «المالك فقط» لأن main فتح الشاشة للموظف ليرى دعواته.
+    if (app.hasServerSession && app.serverOnline) {
+      return ServerStaffView(initialStoreId: widget.initialStoreId?.toString());
     }
-
     final me = app.me!;
 
     return Scaffold(
@@ -719,38 +746,63 @@ class _MerchantStaffViewState extends State<MerchantStaffView> {
                                   ],
                                 ),
                               ),
-                              // تعديل بيانات الموظف وصلاحياته (تحكم كامل: تعديل/إزالة)
+                              // تعديل بيانات الموظف وصلاحياته (تحكم كامل: تعديل/حذف)
                               IconButton(
                                 tooltip: 'تعديل بيانات الموظف',
                                 icon: Icon(Icons.edit_rounded, size: 20, color: A2Z.inkSoftOf(context)),
                                 onPressed: () => _showEditStaffModal(context, s),
                               ),
-                              // قائمة إجراءات الموظف: إزالة الدور بتأكيد
-                              PopupMenuButton<String>(
-                                tooltip: 'خيارات الموظف',
-                                icon: Icon(Icons.more_vert_rounded, size: 20, color: A2Z.inkSoftOf(context)),
-                                onSelected: (v) {
-                                  if (v == 'remove') _confirmRemoveRole(context, s);
-                                },
-                                itemBuilder: (_) => [
-                                  PopupMenuItem(
-                                    value: 'remove',
-                                    child: Text('إزالة الدور', style: TextStyle(color: A2Z.destructiveOf(context), fontWeight: FontWeight.w700)),
-                                  ),
-                                ],
+                              // حذف العضو من الفريق بتأكيد — زر واضح بدل قائمة منسدلة مدفونة
+                              IconButton(
+                                tooltip: 'حذف من الفريق',
+                                icon: Icon(Icons.delete_forever_rounded, size: 21, color: A2Z.destructiveOf(context)),
+                                onPressed: () => _confirmDeleteMember(context, s),
                               ),
                             ],
                           ),
                           const Divider(height: 18),
-                          // رقاقات الصلاحيات الممنوحة
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
+                          // حالة النشاط + رقاقات الصلاحيات الممنوحة
+                          Row(
                             children: [
-                              _buildPermChip(context, 'مبيعات', s.canViewSales),
-                              _buildPermChip(context, 'تحويل محفظة', s.canWalletTransfer),
-                              _buildPermChip(context, 'سحب بنكي', s.canWalletWithdraw),
-                              _buildPermChip(context, 'تسويات', s.canSettlement),
+                              // v16.51: حالة نشاط حساب الموظف من جدول المستخدمين
+                              FutureBuilder<User?>(
+                                future: app.repo.userById(s.userId),
+                                builder: (context, us) {
+                                  final status = us.data?.status ?? UserStatus.active;
+                                  final active = status == UserStatus.active;
+                                  final label = active ? 'نشط' : (status == UserStatus.suspended ? 'موقوف' : 'قيد التحقق');
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: active ? A2Z.okSoftOf(context) : A2Z.warnSoftOf(context),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(color: active ? A2Z.okOf(context).withValues(alpha: 0.4) : A2Z.warnOf(context).withValues(alpha: 0.4)),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(active ? Icons.check_circle_rounded : Icons.pause_circle_rounded, size: 12, color: active ? A2Z.okOf(context) : A2Z.warnOf(context)),
+                                        const SizedBox(width: 4),
+                                        Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: active ? A2Z.okOf(context) : A2Z.warnOf(context))),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  children: [
+                                    _buildPermChip(context, 'مبيعات', s.canViewSales),
+                                    _buildPermChip(context, 'تحويل محفظة', s.canWalletTransfer),
+                                    _buildPermChip(context, 'سحب بنكي', s.canWalletWithdraw),
+                                    _buildPermChip(context, 'تسويات', s.canSettlement),
+                                    _buildPermChip(context, 'دردشات الزبائن', s.canReplyChat),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
                         ],

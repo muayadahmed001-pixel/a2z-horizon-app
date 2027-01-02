@@ -17,6 +17,8 @@ import 'design/a2z_button.dart';
 import 'design/a2z_dialog.dart';
 import 'design/a2z_network_banner.dart';
 import 'merchant/merchant_portal.dart';
+import 'network/network_portal.dart';
+import 'delivery_company/delivery_company_portal.dart';
 import 'pos/pos_portal.dart';
 import 'rider/rider_portal.dart';
 import 'splash_screen.dart';
@@ -69,6 +71,9 @@ class _ShellState extends State<Shell> {
       'driver' => const RiderPortal(),
       'agent' => const AgentPortal(), // بوابة وكيل التغذية (REQ العميل)
       'provider' => const ProviderPortal(), // v16.48: بوابة المزود (شبكة/غرفة توصيل)
+      // v16.51 (طلب العميل): لوحات إدارة الغرف المعتمدة — شبكة واي فاي وشركة توصيل
+      'network' => const NetworkPortal(),
+      'delivery' => const DeliveryCompanyPortal(),
       _ => const CustomerPortal(),
     };
 

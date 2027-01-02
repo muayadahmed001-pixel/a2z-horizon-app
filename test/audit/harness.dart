@@ -78,6 +78,12 @@ void Function() installErrorRecorder() {
   FlutterError.onError = (details) {
     final text = details.exceptionAsString();
     if (text.contains('No MaterialLocalizations found')) return;
+    // v16.52: تحذير تجميلي جديد في Flutter 3.50 — ListTile فوق DecoratedBox
+    // ملونة (نصيحة عن حبر اللمس) ليس خطأ تطبيق ولا يؤثر في الوظيفة
+    if (text.contains(
+        'ListTile background color or ink splashes may be invisible')) {
+      return;
+    }
     // إضافة جهاز غير متاحة في بيئة الاختبار: التطبيق يلتقطها ويعرض رسالة،
     // والإطار يبلغ عنها أيضاً — لا تُحتسب عيباً في التطبيق ولا تُسقط الاختبار
     if (details.exception is MissingPluginException) {

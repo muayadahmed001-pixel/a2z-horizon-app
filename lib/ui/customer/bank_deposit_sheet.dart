@@ -16,6 +16,7 @@ import '../common/picker_sheet.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import 'funding_hub.dart';
+import 'agent_request_sheets.dart';
 import 'redeem_requests_page.dart';
 
 // ============================================================
@@ -445,6 +446,33 @@ class _BankDepositSheetState extends State<_BankDepositSheet> {
                         height: 1.5,
                       ),
                     ),
+                    // v16.52 (طلب العميل): الحالة الفارغة لم تعد طريقاً مسدوداً —
+                    // زر التغذية عبر الوكيل (القناة البديلة) + إعادة المحاولة
+                    const SizedBox(height: 14),
+                    FilledButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        showAgentFundRequestSheet(widget.host);
+                      },
+                      icon: const Icon(Icons.support_agent_rounded, size: 18),
+                      label: const Text(
+                        'التغذية عبر وكيل بدلاً من ذلك',
+                        style: TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(44),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextButton.icon(
+                      onPressed: _retry,
+                      icon: const Icon(Icons.refresh_rounded, size: 16),
+                      label: const Text('إعادة المحاولة'),
+                    ),
                   ],
                 ),
               )
@@ -775,9 +803,7 @@ class _DepositStepper extends StatelessWidget {
                         width: 26,
                         height: 26,
                         decoration: BoxDecoration(
-                          color: i == _steps.length - 1
-                              ? A2Z.okOf(context)
-                              : cs.primary,
+                          color: cs.primary,
                           shape: BoxShape.circle,
                         ),
                         alignment: Alignment.center,

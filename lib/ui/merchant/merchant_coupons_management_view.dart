@@ -12,7 +12,10 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import '../../core/theme.dart';
+import 'server_coupons_view.dart';
 
+/// وضع مزدوج: الجلسة الخادمية = المصدر الكنسي (coupons-list/save/delete)
+/// وبدونها تظل الشاشة تعمل بالمحرك المحلي كما هي.
 class MerchantCouponsManagementView extends StatefulWidget {
   final int? storeId;
   const MerchantCouponsManagementView({super.key, this.storeId});
@@ -359,6 +362,10 @@ class _MerchantCouponsManagementViewState extends State<MerchantCouponsManagemen
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    if (app.hasServerSession) {
+      // شاشة الخادم الكاملة — المصدر الكنسي عند وجود جلسة متصلة
+      return ServerCouponsView(initialStoreId: widget.storeId?.toString());
+    }
     final me = app.me;
     if (me == null) {
       return const Scaffold(body: Center(child: Text('يرجى تسجيل الدخول أولاً')));

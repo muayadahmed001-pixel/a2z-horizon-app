@@ -112,4 +112,67 @@ void main() {
     expect(rj.map((j) => j['ref']).toSet().intersection(journals.map((j) => j['ref']).toSet()), isEmpty,
         reason: 'مراجع الاسترداد مختلفة عن مراجع الخصم — لا يلغي أحدهما الآخر');
   });
+
+  test('متجر واحد بالتوصيل: قيود المرآة تشمل رسم المنصة 0.5% خصماً واسترداداً', () async {
+    final rawDb = await databaseFactoryFfi.openDatabase(
+      inMemoryDatabasePath,
+      options: OpenDatabaseOptions(singleInstance: false),
+    );
+    await Db.createSchema(rawDb);
+    Db.inject(rawDb);
+    final eng = Engine(Db.instance);
+    final ord = OrderEngine(eng);
+    final repo = Repo(Db.instance);
+    final clientId = await rawDb.insert('users', {
+      'username': 'sync_single', 'phone': '777000221', 'password': hashPassword('123456'),
+      'name': 'عميل الطلب الواحد', 'role': Roles.client, 'status': 'ACTIVE', 'kyc': 'VERIFIED',
+      'country': 'YE', 'createdAt': DateTime.now().toIso8601String(),
+    });
+    final merchant = await rawDb.insert('users', {
+      'username': 'sync_sm', 'phone': '777000222', 'password': hashPassword('123456'),
+      'name': 'تاجر واحد', 'role': Roles.merchant, 'status': 'ACTIVE', 'kyc': 'VERIFIED',
+      'country': 'YE', 'createdAt': DateTime.now().toIso8601String(),
+    });
+    final store = await rawDb.insert('stores', {
+      'ownerId': merchant, 'name': 'متجر الطلب الواحد', 'category': 'عام', 'city': 'صنعاء', 'status': 'ACTIVE',
+      'supportsMerchantDelivery': 1, 'supportsPlatformDelivery': 1,
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+    await rawDb.insert('pockets', {'userId': clientId, 'number': 1, 'currency': 'YER', 'balance': 5000000});
+    final prod = await rawDb.insert('products', {
+      'storeId': store, 'name': 'صنف واحد', 'price': 100000, 'stock': 10, 'category': 'عام',
+    });
+    expect((await repo.saveDeliveryOffice(
+            name: 'مكتب الواحد', city: 'صنعاء', phone: '777000000', fee: 80000, estimatedTime: '25-40 دقيقة'))
+        .ok, isTrue);
+    final officeId = (await repo.deliveryOffices(activeOnly: true)).first.id;
+
+    await ord.addToCart(clientId, prod, 1, deliveryMode: 'PLATFORM_DELIVERY');
+    final res = await ord.checkout(
+      userId: clientId, address: 'صنعاء - حدة', paymentMethod: 'WALLET',
+      deliveryMode: 'PLATFORM_DELIVERY', deliveryOfficeId: officeId, orderType: 'DELIVERY',
+    );
+    expect(res.ok, isTrue, reason: res.message);
+    final order = res.data['order'] as Order;
+    expect(res.data['orders'], isNull, reason: 'مسار المتجر الواحد يعيد order واحداً');
+
+    // المخصوم الفعلي من جيب العميل = قيمة الطلب + الأجرة + رسم 0.5%
+    final pocket = (await rawDb.query('pockets', where: 'userId = ?', whereArgs: [clientId])).first;
+    final debited = 5000000 - (pocket['balance'] as int);
+    final platformFee = 100000 ~/ 200;
+    expect(debited, 100000 + 80000 + platformFee, reason: 'المحرك يخصم رسم المنصة مع الطلب');
+
+    final debit = await ServerOrdersSync.buildPayload(repo, orders: [order], customerPhone: '777000221');
+    final journals = (debit.single['journal'] as List).cast<Map<String, dynamic>>();
+    expect(journals.fold<int>(0, (s, j) => s + (j['amount'] as int)), -debited,
+        reason: 'قيود المرآة = المخصوم فعلاً بالسالب');
+    final feeEntry = journals.firstWhere((j) => j['kind'] == 'PLATFORM_FEE');
+    expect(feeEntry['amount'], -platformFee);
+
+    final refund = await ServerOrdersSync.buildPayload(repo,
+        orders: [order], customerPhone: '777000221', status: 'CANCELLED', refund: true);
+    final rj = (refund.single['journal'] as List).cast<Map<String, dynamic>>();
+    expect(rj.fold<int>(0, (s, j) => s + (j['amount'] as int)), debited,
+        reason: 'الاسترداد يعيد كل ما دفعه العميل شاملة الرسم');
+  });
 }

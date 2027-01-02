@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <!-- v16.4.7: تسجيل الدخول بالبصمة (local_auth / BiometricPrompt) -->
     <!-- v16.13: مسح باركود المنتجات بكاميرا الجوال (الزبون والكاشير) -->
     <uses-permission android:name="android.permission.CAMERA"/>

@@ -210,8 +210,8 @@ class _JoinFlowSheetState extends State<JoinFlowSheet> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => A2ZMapPickerSheet(
-        initialLat: lat ?? kYemenDefaultLat,
-        initialLng: lng ?? kYemenDefaultLng,
+        initialLat: lat,
+        initialLng: lng,
         onConfirm: (loc) {
           if (!mounted) return;
           setState(() {

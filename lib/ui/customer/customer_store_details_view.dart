@@ -313,7 +313,9 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
             ),
             const SizedBox(height: 12),
             Text(
-              'يوصل المتجر حتى ${widget.store.deliveryRadiusKm} كم من موقعه — الدائرة الزرقاء توضح نطاق التغطية',
+              widget.store.deliveryRadiusKm > 0
+                  ? 'يوصل المتجر حتى ${widget.store.deliveryRadiusKm} كم من موقعه — الدائرة الزرقاء توضح نطاق التغطية'
+                  : 'لم يحدد المتجر نطاق التوصيل بعد — سيتم تأكيد إمكانية التوصيل عند إتمام الطلب',
               style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
               textAlign: TextAlign.center,
             ),
@@ -798,7 +800,9 @@ class _CustomerStoreDetailsViewState extends State<CustomerStoreDetailsView> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'نطاق التغطية: حتى ${widget.store.deliveryRadiusKm} كم • وقت التجهيز المتوقع 20-35 دقيقة',
+                          widget.store.deliveryRadiusKm > 0
+                              ? 'نطاق التغطية: حتى ${widget.store.deliveryRadiusKm} كم • وقت التجهيز المتوقع 20-35 دقيقة'
+                              : 'نطاق التغطية غير محدد • وقت التجهيز المتوقع 20-35 دقيقة',
                           style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
                         ),
                         // v16.13: أوقات الدوام + رقم الهاتف (طلب العميل 8/12)

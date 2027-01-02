@@ -786,6 +786,9 @@ class A2ZPortals {
     // تظهر فقط لمن له تسجيل معتمد من الإدارة (availablePortals في AppState).
     'provider': {'title': 'لوحة المزود', 'short': 'المزود', 'icon': Icons.hub_rounded, 'sub': 'مساحة عمل الشبكة أو غرفة التوصيل'},
     'admin': {'title': 'لوحة الإدارة', 'short': 'الإدارة', 'icon': Icons.admin_panel_settings_rounded, 'sub': 'المطابقة والرقابة والامتثال'},
+    // v16.51: لوحات إدارة الغرف — شبكة واي فاي وشركة توصيل
+    'network': {'title': 'لوحة مدير الشبكة', 'short': 'الشبكة', 'icon': Icons.wifi_rounded, 'sub': 'شبكتك ونقاطها واشتراكاتها'},
+    'delivery': {'title': 'لوحة شركة التوصيل', 'short': 'شركة التوصيل', 'icon': Icons.local_shipping_rounded, 'sub': 'مكاتب التوصيل والكباتن والمهام'},
   };
 }
 
@@ -1491,6 +1494,13 @@ class A2ZBottomNav extends StatelessWidget {
       },
       destinations: [
         ...const [
+          // v16.50 (طلب العميل): الأنشطة أولاً ثم الرئيسية ثم السوق —
+          // بنفس ترتيب صفحات البوابة
+          PremiumNavDestination(
+            icon: Icons.receipt_long_outlined,
+            activeIcon: Icons.receipt_long_rounded,
+            label: 'الأنشطة',
+          ),
           PremiumNavDestination(
             icon: Icons.account_balance_wallet_outlined,
             activeIcon: Icons.account_balance_wallet_rounded,
@@ -1500,11 +1510,6 @@ class A2ZBottomNav extends StatelessWidget {
             icon: Icons.storefront_outlined,
             activeIcon: Icons.storefront_rounded,
             label: 'السوق',
-          ),
-          PremiumNavDestination(
-            icon: Icons.receipt_long_outlined,
-            activeIcon: Icons.receipt_long_rounded,
-            label: 'الأنشطة',
           ),
         ],
         if (hasActivity)

@@ -2059,7 +2059,7 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
       if (m.isMeasured) 'subMode': _subMode,
       if (m.isMeasured && _subMode == 'amount') 'amount': _amountMinor,
       if (m.isWeight && _subMode != 'amount') 'grams': _gramsVal,
-      if (m.isMeasured && _subMode != 'amount') 'unit': _unitName,
+      if ((m.isMeasured && _subMode != 'amount') || m.id == 'unit_general') 'unit': _unitName,
       if (_usesMeterDimensions) ...{
         'dimensionMode': info.dimensionMode,
         'dimensionUnit': _dimUnit,

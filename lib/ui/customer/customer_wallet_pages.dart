@@ -15,6 +15,7 @@ import '../common/widgets.dart';
 import '../design/a2z_feedback.dart';
 import '../common/sheets.dart';
 // v16.21 (واجهات العميل): تبويب «قسائم 🎁» في مكافآتي — بطاقات ومسح المطالبة من صفحة القسائم
+import 'server_consent_view.dart';
 import 'vouchers_page.dart';
 import 'customer_account_view.dart';
 
@@ -2307,6 +2308,62 @@ class _ConsentsPageState extends State<ConsentsPage> {
                       'الاسترداد من محفظتك لا يُنفذ إلا بموافقتك الصريحة — حماية أموالك أولاً',
                 ),
                 const SizedBox(height: 12),
+                // مدخل طلبات التحصيل المتصلة — يظهر فقط عند اتصال الخادم
+                if (app.hasServerSession) ...[
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(A2ZRadius.lg),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const ServerConsentView()),
+                      ),
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: A2Z.surfaceOf(context),
+                          borderRadius: BorderRadius.circular(A2ZRadius.lg),
+                          border: Border.all(color: A2Z.lineOf(context)),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: A2Z.softBgOf(context),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(Icons.policy_outlined, size: 19, color: A2Z.primaryOf(context)),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'طلبات التحصيل المتصلة',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 13.5,
+                                      color: A2Z.inkOf(context),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'خصم من محفظتك لصالح التاجر — اعتماده أو رفضه',
+                                    style: TextStyle(fontSize: 11, color: A2Z.ink3Of(context)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(Icons.chevron_left_rounded, color: A2Z.ink3Of(context)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 if (pending.isEmpty)
                   Container(
                     padding: const EdgeInsets.all(28),

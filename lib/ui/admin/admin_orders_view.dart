@@ -8,11 +8,64 @@ import 'package:provider/provider.dart';
 import '../../core/debounce.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../data/api/admin_gov_api.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import '../design/a2z_feedback.dart';
 import '../common/sheets.dart';
+
+/// طلبات المنصة من الخادم مباشرة: GET /admin/orders (حتى 200)
+/// ثم تحويلها لنموذج العرض نفسه — الأرقام والعملاء من الخادم فقط.
+Future<List<AdminOrderListItem>> _fetchServerOrders() async {
+  final res = await AdminGovApi.instance.orders(status: 'ALL', take: 200);
+  final rows = serverRows(res['orders']);
+  return rows.asMap().entries.map((entry) {
+    final o = entry.value;
+    final store = serverMap(o['store']);
+    final customer = serverMap(o['customer']);
+    final driver = serverMap(o['driver']);
+    final items = serverRows(o['items']);
+    return AdminOrderListItem(
+      id: entry.key,
+      orderNumber: serverText(o, 'orderNumber'),
+      status: serverText(o, 'status'),
+      subtotal: ((double.tryParse(serverTextOf(o['subtotal'])) ?? 0) * 100).round(),
+      deliveryFee: ((double.tryParse(serverTextOf(o['deliveryFee'])) ?? 0) * 100).round(),
+      total: ((double.tryParse(serverTextOf(o['total'])) ?? 0) * 100).round(),
+      currency: serverText(o, 'currency'),
+      address: serverText(o, 'address'),
+      createdAt: serverDate(o['createdAt']),
+      deliveredAt: o['deliveredAt'] == null ? null : serverDate(o['deliveredAt']),
+      deliveryPin: '',
+      storeName: store == null ? '—' : serverText(store, 'name'),
+      storeCity: store == null ? '' : serverText(store, 'city'),
+      storeCategory: store == null ? '' : serverText(store, 'activityType'),
+      customerName: customer == null ? 'عميل' : serverText(customer, 'fullName'),
+      customerPhone: customer == null ? '' : serverText(customer, 'phone'),
+      customerId: 0,
+      storeId: 0,
+      riderId: null,
+      driverName: driver == null ? null : serverText(driver, 'fullName'),
+      driverPhone: null,
+      itemsCount: serverInt(o['itemsCount']),
+      items: items
+          .asMap()
+          .entries
+          .map((it) => OrderItem(
+                id: it.key,
+                orderId: entry.key,
+                productId: 0,
+                name: serverText(it.value, 'productName'),
+                price: ((double.tryParse(serverTextOf(it.value['unitPrice'])) ?? 0) * 100).round(),
+                qty: serverInt(it.value['quantity']),
+                serverLineTotal: ((double.tryParse(serverTextOf(it.value['lineTotal'])) ?? 0) * 100).round(),
+              ))
+          .toList(),
+    );
+  }).toList();
+}
+
 
 class AdminOrdersView extends StatefulWidget {
   const AdminOrdersView({super.key});
@@ -33,10 +86,25 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
   /// استعلام «طلبات السوق التفصيلي» (كل الطلبات) يُنشأ مرة عند التركيب ويعاد
   /// فقط عند التحديث/السحب/بعد إسناد — كان FutureBuilder في build يعيد
   /// الاستعلام مع كل notify (كل ٢٥ ث) ومع كل حرف بحث (setState).
-  late Future<List<AdminOrderListItem>> _ordersFuture = context.read<AppState>().repo.adminOrdersDetailed(status: 'ALL');
+  // merge(v16.53.1): المستقبل المحفوظ من فرعنا يُغذى الآن بمسار main الخادمي
+  // (GET /admin/orders — بيانات الخادم فقط) مع سقوط احتياطي على قاعدة الجهاز
+  // عند غياب الخادم/انقطاع الاتصال كي لا تُفرَّغ الشاشة في الوضع المحلي
+  late Future<List<AdminOrderListItem>> _ordersFuture = _loadOrders();
+
+  Future<List<AdminOrderListItem>> _loadOrders() async {
+    final app = context.read<AppState>();
+    if (app.hasServerSession && app.serverOnline) {
+      try {
+        return await _fetchServerOrders();
+      } catch (_) {
+        // الخادم غير متاح الآن → قاعدة الجهاز (المرآة المحلية)
+      }
+    }
+    return app.repo.adminOrdersDetailed(status: 'ALL');
+  }
 
   Future<void> _reload() async {
-    final Future<List<AdminOrderListItem>> next = context.read<AppState>().repo.adminOrdersDetailed(status: 'ALL');
+    final Future<List<AdminOrderListItem>> next = _loadOrders();
     setState(() => _ordersFuture = next);
     try {
       await next;
@@ -666,7 +734,9 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                           const SizedBox(height: 6),
                           Text(order.driverName ?? 'لم يُعيّن بعد', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: order.driverName != null ? A2Z.inkOf(ctx) : A2Z.warnOf(context)), overflow: TextOverflow.ellipsis),
                           const SizedBox(height: 2),
-                          Text(order.driverPhone ?? 'PIN: ${order.deliveryPin}', style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontFamily: 'monospace')),
+                          // الخادم يحجب رمز التسليم المشفر — يُعرض رقم الكابتن فقط إن وُجد
+                          Text(order.driverPhone ?? (order.driverName ?? 'بدون كابتن مسند'),
+                              style: TextStyle(fontSize: 11, color: A2Z.inkSoftOf(context), fontFamily: 'monospace')),
                         ],
                       ),
                     ),
@@ -736,9 +806,11 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             child: Row(
                               children: [
+                                // merge(v16.53.1): إجمالي السطر الموثوق من الخادم (lineTotal) وعملة الطلب من main
+                                // + أوزان خط فرعنا — عرض فقط لا يغيّر أي مبلغ محسوب
                                 Expanded(flex: 3, child: Text(it.name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: A2Z.inkOf(ctx)))),
                                 Expanded(child: Text('×${it.qty}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, fontFamily: 'monospace'))),
-                                Expanded(flex: 2, child: Text(Money.fmt(it.price * it.qty, withSymbol: true), textAlign: TextAlign.end, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'monospace', color: A2Z.inkOf(ctx)))),
+                                Expanded(flex: 2, child: Text(Money.fmt(it.lineTotal, withSymbol: true, cur: order.currency), textAlign: TextAlign.end, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'monospace', color: A2Z.inkOf(ctx)))),
                               ],
                             ),
                           )),

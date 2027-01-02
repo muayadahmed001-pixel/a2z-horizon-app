@@ -12,6 +12,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../common/widgets.dart';
 import '../../core/theme.dart';
+import 'server_offers_view.dart';
 
 class MerchantPromotionsOffersView extends StatefulWidget {
   final int? storeId;
@@ -640,6 +641,10 @@ class _MerchantPromotionsOffersViewState extends State<MerchantPromotionsOffersV
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    if (app.hasServerSession) {
+      // الجلسة المتصلة: مسار العروض الخادمي الموقّع (review ← write)
+      return ServerOffersView(initialStoreId: widget.storeId?.toString());
+    }
     final me = app.me;
     if (me == null) {
       return const Scaffold(body: Center(child: Text('يرجى تسجيل الدخول أولاً')));
