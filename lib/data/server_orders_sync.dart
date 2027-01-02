@@ -18,6 +18,9 @@ import '../core/network/endpoints.dart';
 import 'models.dart';
 import 'repos.dart';
 
+/// حالة المحرك المحلي → الحالة على سلك الخادم (CONFIRMED المحلية = ACCEPTED)
+String _wireStatus(String s) => s.toUpperCase() == 'CONFIRMED' ? 'ACCEPTED' : s.toUpperCase();
+
 class ServerOrdersSync {
   /// يبني حمولة رفع الطلبات من المحرك المحلي ويرسلها إلى الخادم.
   /// [status] لتجاوز الحالة المرفوعة (إلغاء)، و[refund] لاستبدال قيود
@@ -31,6 +34,28 @@ class ServerOrdersSync {
     bool refund = false,
   }) async {
     if (orders.isEmpty) return null;
+    final out = await buildPayload(repo,
+        orders: orders, customerPhone: customerPhone, status: status, refund: refund);
+    // مفتاح idempotency حسب (الطلبات + الحدث) — إعادة المحاولة بعد انقطاع
+    // تعيد نفس المفتاح فلا يُكرر شيء، بينما الإلغاء لاحقاً مفتاح مختلف
+    final key = 'sync-${orders.map((o) => o.code).join('|')}-${status ?? 'LIVE'}-${refund ? 'R' : 'N'}';
+    try {
+      return await ApiClient.instance
+          .post(Endpoints.ordersSync, data: {'orders': out}, idempotencyKey: key);
+    } on Exception {
+      return null;
+    }
+  }
+
+  /// يبني حمولة الطلبات (نقية — بلا شبكة) بعقد الخادم: مبالغ صحيحة بالهللة،
+  /// مراجع قيود فريدة، أجرة التوصيل مع أول طلب فقط.
+  static Future<List<Map<String, dynamic>>> buildPayload(
+    Repo repo, {
+    required List<Order> orders,
+    required String customerPhone,
+    String? status,
+    bool refund = false,
+  }) async {
     final out = <Map<String, dynamic>>[];
     for (var i = 0; i < orders.length; i++) {
       final o = orders[i];
@@ -68,10 +93,12 @@ class ServerOrdersSync {
       }
       out.add({
         'code': o.code,
-        'status': (status ?? o.status).toUpperCase(),
+        'status': _wireStatus(status ?? o.status),
         'customerPhone': customerPhone,
         'storeName': store.name,
-        'storeExternalId': '${o.storeId}',
+        // المعرف المحلي تجزئة رقمية لا يعني شيئاً للخادم — المطابقة باسم المتجر
+        // المزامَن (resolveStore: بالمعرف ثم بالاسم)
+        'storeExternalId': null,
         'address': o.address,
         'deliveryMode': o.deliveryMode,
         'paymentMethod': o.paymentMethod,
@@ -87,14 +114,6 @@ class ServerOrdersSync {
         'journal': journals,
       });
     }
-    // مفتاح idempotency حسب (الطلبات + الحدث) — إعادة المحاولة بعد انقطاع
-    // تعيد نفس المفتاح فلا يُكرر شيء، بينما الإلغاء لاحقاً مفتاح مختلف
-    final key = 'sync-${orders.map((o) => o.code).join('|')}-${status ?? 'LIVE'}-${refund ? 'R' : 'N'}';
-    try {
-      return await ApiClient.instance
-          .post(Endpoints.ordersSync, data: {'orders': out}, idempotencyKey: key);
-    } on Exception {
-      return null;
-    }
+    return out;
   }
 }

@@ -453,6 +453,7 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                 _iconBtn(
                   context,
                   icon: Icons.chevron_right_rounded,
+                  tooltip: 'رجوع',
                   onTap: () => Navigator.maybePop(context),
                 ),
                 const SizedBox(width: 8),
@@ -506,6 +507,7 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                 _iconBtn(
                   context,
                   icon: Icons.search_rounded,
+                  tooltip: 'بحث في المنتجات',
                   active: _searchOpen,
                   onTap: () {
                     setState(() {
@@ -531,6 +533,7 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
                   icon: _favOnly
                       ? Icons.favorite_rounded
                       : Icons.favorite_border_rounded,
+                  tooltip: _favOnly ? 'إظهار كل المنتجات' : 'عرض المفضلة فقط',
                   active: _favOnly,
                   onTap: () => setState(() {
                     _favOnly = !_favOnly;
@@ -699,8 +702,10 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
     required IconData icon,
     required VoidCallback onTap,
     bool active = false,
+    String? tooltip,
   }) {
-    return GestureDetector(
+    // P3-7 (UX): تسمية الأيقونة عند توفر النص
+    final btn = GestureDetector(
       onTap: onTap,
       child: Container(
         width: 39,
@@ -720,6 +725,7 @@ class _MethodStorefrontViewState extends State<MethodStorefrontView> {
         ),
       ),
     );
+    return tooltip == null ? btn : Tooltip(message: tooltip, child: btn);
   }
 
   // ---------- منطقة المنتجات ----------
@@ -1135,7 +1141,9 @@ class _ProductCard extends StatelessWidget {
         : (m.isMeasured && info.sellMode == 'amount' && info.minAmount > 0
               ? info.minAmount
               : starting);
-    final purchaseLine = minimumPurchase > 0
+    // P3-10 (UX): حذف التكرار — إذا ساوى الحد الأدنى سعر البداية فسطر
+    // «يبدأ من» أعلاه يكفي ولا يُعرض الرقم نفسه مرتين في البطاقة.
+    final purchaseLine = minimumPurchase > 0 && minimumPurchase != starting
         ? 'أقل مبلغ للشراء: ${Money.fmt(minimumPurchase)} ر.ي'
         : 'متاح للطلب الآن';
     final category = p.category.trim().isNotEmpty
@@ -1198,7 +1206,10 @@ class _ProductCard extends StatelessWidget {
                   Positioned(
                     top: 8,
                     left: 8,
-                    child: GestureDetector(
+                    // P3-7 (UX): تسمية أيقونة المفضلة على البطاقة
+                    child: Tooltip(
+                      message: isFav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة',
+                      child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: onFav,
                       child: Container(
@@ -1226,6 +1237,7 @@ class _ProductCard extends StatelessWidget {
                               : A2Z.ink3Of(context),
                         ),
                       ),
+                    ),
                     ),
                   ),
                   if (images.length > 1)
@@ -2238,7 +2250,9 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    GestureDetector(
+                                    Tooltip(
+                                      message: 'رجوع',
+                                      child: GestureDetector(
                                       onTap: () => Navigator.maybePop(context),
                                       child: Container(
                                         width: 40,
@@ -2265,8 +2279,11 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
                                           color: Color(0xFF111827),
                                         ),
                                       ),
+                                      ),
                                     ),
-                                    GestureDetector(
+                                    Tooltip(
+                                      message: _fav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة',
+                                      child: GestureDetector(
                                       onTap: _toggleFav,
                                       child: Container(
                                         width: 40,
@@ -2296,6 +2313,7 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
                                               ? _kBrand
                                               : const Color(0xFF111827),
                                         ),
+                                      ),
                                       ),
                                     ),
                                   ],
@@ -2586,7 +2604,7 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
               child: SizedBox(
                 width: 28,
                 height: 28,
-                child: Icon(Icons.add_rounded, size: 17, color: ink),
+                child: Tooltip(message: 'زيادة الكمية', child: Icon(Icons.add_rounded, size: 17, color: ink)),
               ),
             ),
             SizedBox(
@@ -2607,7 +2625,7 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
               child: SizedBox(
                 width: 28,
                 height: 28,
-                child: Icon(Icons.remove_rounded, size: 17, color: ink),
+                child: Tooltip(message: 'إنقاص الكمية', child: Icon(Icons.remove_rounded, size: 17, color: ink)),
               ),
             ),
           ],
@@ -2625,7 +2643,7 @@ class _MethodProductDetailPageState extends State<MethodProductDetailPage> {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: line, width: 1.5),
         ),
-        child: Icon(Icons.add_rounded, size: 20, color: ink),
+        child: Tooltip(message: 'زيادة الكمية', child: Icon(Icons.add_rounded, size: 20, color: ink)),
       ),
     );
   }

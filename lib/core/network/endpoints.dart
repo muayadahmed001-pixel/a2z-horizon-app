@@ -48,6 +48,8 @@ class Endpoints {
   static const String myOrders = '/market/orders-my';
   // v16.53.0 (موافقة العميل 02/01): رفع طلبات محرك الجهاز إلى الخادم (mirror — لا تنفيذ مال مزدوج)
   static const String ordersSync = '/market/orders/sync';
+  // قائمة طلبات متجر (للتاجر/موظفه) — تشمل طلبات أجهزة العملاء المرفوعة
+  static const String marketOrders = '/market/orders';
   static const String inquiriesMy = '/market/inquiries-my';
 
   // ---------- عمليات المتاجر والكباتن (Orders Lifecycle) ----------

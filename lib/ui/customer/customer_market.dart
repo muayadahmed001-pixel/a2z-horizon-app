@@ -3,7 +3,6 @@
 // مطابقة كاملة 1:1 لـ client-market.tsx في Next.js
 // شريط علوي ذهبي • تصنيفات كبرى • شبكة منتجات بصور حقيقية • متاجر السوق • طلباتي • استفساراتي • فلترة ذكية
 // ============================================================
-import '../../data/server_orders_sync.dart';
 import 'package:flutter/material.dart';
 // v16.26 CI: حُذف import services.dart — material.dart يصدّر كل العناصر المستخدمة (unnecessary_import)
 import 'package:provider/provider.dart';
@@ -1011,11 +1010,12 @@ class _MarketScreenState extends State<MarketScreen> {
             // 3) العملة
             _marketToolPill(
               icon: Icons.currency_exchange_rounded,
+              // P3-8 (UX): «YER-N» غامضة للمستخدم — «ر.ي (شبكة)» أوضح
               label: app.activePocketCurrency == 'YER'
-                  ? 'YER-N'
+                  ? 'ر.ي (شبكة)'
                   : app.activePocketCurrency,
               active: false,
-              ltrLabel: true,
+              ltrLabel: app.activePocketCurrency != 'YER',
               onTap: () => _openRatesSheet(app),
             ),
             _vDivider(),
@@ -2076,7 +2076,8 @@ class _MarketScreenState extends State<MarketScreen> {
                               ),
                               const SizedBox(width: 4),
                               Expanded(
-                                child: minimumPurchase > 0
+                                child: minimumPurchase > 0 &&
+                                        minimumPurchase != startingPrice
                                     ? Text.rich(
                                         TextSpan(
                                           children: [
@@ -2690,9 +2691,7 @@ class _MarketScreenState extends State<MarketScreen> {
                         }
                           if (r.ok) {
                             // v16.53.0: إلغاء على الخادم أيضاً (استرداد بمرجع فريد cancel-CODE)
-                            unawaited(ServerOrdersSync.upload(app.repo,
-                                orders: [o], customerPhone: me.phone,
-                                status: 'CANCELLED', refund: true));
+                            unawaited(app.syncOrdersUp([o], status: 'CANCELLED', refund: true));
                           }
                       }
                     },
@@ -3500,7 +3499,7 @@ class _MarketScreenState extends State<MarketScreen> {
 
     A2ZDialogs.sheet(
       context,
-      title: 'YER-N — الأسعار المعتمدة',
+      title: 'ر.ي (شبكة) — الأسعار المعتمدة',
       subTitle: 'عملة السوق اليمني الموحدة مع التحويل التلقائي',
       child: Padding(
         padding: const EdgeInsets.all(20),

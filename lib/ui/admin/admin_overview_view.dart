@@ -273,7 +273,7 @@ class _AdminOverviewViewState extends State<AdminOverviewView> {
           const SizedBox(height: 8),
           // وصف القاعدة الذهبية — بعرض كامل الآن (كان يتلف عمودياً)
           const Text(
-            'مؤشرات مجمّعة من الدفتر المحاسبي بقيد مزدوج — القاعدة الذهبية: كل ريال في المحفظة مقابل ريال حقيقي 1:1.',
+            'مؤشرات مجمّعة من الدفتر المحاسبي بقيد مزدوج — توازن محفوظ: كل ريال في المحفظة يقابله ريال حقيقي 1:1.',
             style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4),
           ),
           if (data.lastEntry != null) ...[

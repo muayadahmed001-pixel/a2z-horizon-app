@@ -371,7 +371,7 @@ class _MerchantStaffServerViewState extends State<MerchantStaffServerView> {
     return Scaffold(
       appBar: A2ZAppBar(
         title: 'فريق العمل',
-        subtitle: app.serverOnline ? 'دعوات موثقة بموافقة الموظف — عقد الخادم v3' : null,
+        subtitle: app.serverOnline ? 'دعوات موثقة بموافقة الموظف — إصدار النظام v3' : null,
       ),
       body: _loading
           ? const LoadingView(label: 'جارٍ تحميل شجرتك وفريقها…')

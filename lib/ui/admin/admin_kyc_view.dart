@@ -737,6 +737,13 @@ class _UsersDirectoryTabState extends State<_UsersDirectoryTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // P3-12 (UX): توضيح مصدر الأرقام — هذا الدليل من قاعدة
+                      // بيانات هذا الجهاز، وأرقام مركز القيادة من الخادم عند الاتصال.
+                      Text(
+                        'أرقام هذا الدليل من قاعدة بيانات هذا الجهاز — قد تختلف عن مركز القيادة عند الاتصال بالخادم',
+                        style: TextStyle(fontSize: 10.5, color: A2Z.ink3Of(context)),
+                      ),
+                      const SizedBox(height: 8),
                       // إحصاءات المستخدمين المصغرة (MiniStats)
                       Row(
                         children: [

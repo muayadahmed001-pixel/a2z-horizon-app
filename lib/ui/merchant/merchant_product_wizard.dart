@@ -487,10 +487,17 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
   }
 
   // ---------- التحقق لكل خطوة ----------
+  /// P3-9 (UX): خطأ اسم المنتج يظهر عند الحقل فور فشل التحقق — لا ينتظر
+  String? _nameError;
+
   String? _validateStep(int s) {
     switch (s) {
       case 0:
-        if (_nameCtrl.text.trim().length < 2) return 'اكتب اسم المنتج (حرفان على الأقل)';
+        if (_nameCtrl.text.trim().length < 2) {
+          _nameError = 'اكتب اسم المنتج (حرفان على الأقل)';
+          return _nameError;
+        }
+        _nameError = null;
         if (_unitCtrl.text.trim().isEmpty) return 'وحدة البيع مطلوبة — مثال: نفر، كيلو، قطعة';
         final step = double.tryParse(_unitStepCtrl.text.trim());
         if (step == null || step <= 0) return 'خطوة الزيادة يجب أن تكون رقماً أكبر من صفر — مثال: 0.5';
@@ -564,6 +571,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
   Future<void> _next() async {
     final err = _validateStep(_step);
     if (err != null) {
+      setState(() {}); // P3-9 (UX): الخطأ يظهر عند الحقل فوراً مع الإشعار
       toast(context, err, error: true);
       return;
     }
@@ -905,7 +913,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
           ),
         ),
         const SizedBox(height: 12),
-        _labeledField('اسم المنتج *', _nameCtrl, hint: 'مثال: رز بشاور', icon: Icons.shopping_bag_outlined),
+        _labeledField('اسم المنتج *', _nameCtrl, hint: 'مثال: رز بشاور', icon: Icons.shopping_bag_outlined, errorText: (_nameError != null && _nameCtrl.text.trim().length < 2) ? _nameError : null),
         const SizedBox(height: 10),
         _labeledField('الحجم / المقاس', _sizeCtrl, hint: 'مثال: نص نفر، نفر، كبير، 1 لتر — يظهر مع الاسم للزبون'),
         const SizedBox(height: 10),
@@ -1940,7 +1948,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
     );
   }
 
-  Widget _labeledField(String label, TextEditingController ctrl, {String hint = '', IconData? icon, int maxLines = 1}) {
+  Widget _labeledField(String label, TextEditingController ctrl, {String hint = '', IconData? icon, int maxLines = 1, String? errorText}) {
     return TextField(
       controller: ctrl,
       maxLines: maxLines,
@@ -1950,6 +1958,7 @@ class _MerchantProductWizardState extends State<MerchantProductWizard> {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
+        errorText: errorText,
         prefixIcon: icon != null ? Icon(icon, size: 19) : null,
         border: const OutlineInputBorder(),
         isDense: true,

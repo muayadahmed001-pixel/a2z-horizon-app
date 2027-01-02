@@ -582,7 +582,7 @@ class CustomerAboutView extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'المعادلة التي لا تُكسر',
+                            'توازن لا يُكسر: كل مبلغ في المحفظة يقابله مال حقيقي',
                             style: TextStyle(
                               fontFamily: 'A2Z',
                               fontSize: 11,

@@ -50,7 +50,7 @@ const Map<String, String> _kRuleOpLabels = {
   'METAL_BUY': 'شراء معدن',
   'METAL_SELL': 'بيع معدن',
   'FAMILY_FUND': 'تغذية عائلية',
-  'PURCHASE': 'تسوق',
+  'PURCHASE': 'شراء',
   'BILL_PAYMENT': 'دفع فاتورة',
 };
 

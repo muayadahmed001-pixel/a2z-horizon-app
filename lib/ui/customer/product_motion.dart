@@ -29,20 +29,26 @@ class _ProductEntranceState extends State<ProductEntrance>
   late final Animation<double> _a;
   late final Animation<Offset> _o;
 
+  bool _started = false;
+
   @override
   void initState() {
     super.initState();
-    final reduced = A2ZMotion.reduced(context) == false ? false : true;
-    // initState لا يملك MediaQuery موثوقاً — الاحتياط بالمدة القصيرة يعالجها
-    _c = AnimationController(
-      vsync: this,
-      duration: reduced ? Duration.zero : A2ZMotion.slow,
-    );
+    // v16.53.1 (عيب اكتشفه وكيل UX — اختبار role_customer_core أحمر):
+    // قراءة إعداد «تقليل الحركة» تحتاج MediaQuery، وقراءته داخل initState
+    // ممنوعة (dependOnInheritedWidget قبل اكتمال initState) — كان يعمل في
+    // الإصدار النهائي لأن asserts محذوفة وينفجر في الاختبارات. البدء مؤجَّل.
+    _c = AnimationController(vsync: this, duration: A2ZMotion.slow);
     _a = CurvedAnimation(parent: _c, curve: A2ZMotion.curve);
-    _o = Tween<Offset>(
-      begin: const Offset(0, 0.06),
-      end: Offset.zero,
-    ).animate(_a);
+    _o = Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero).animate(_a);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (A2ZMotion.reduced(context)) _c.duration = Duration.zero;
     _c.forward();
   }
 
@@ -81,9 +87,10 @@ class _FavPulseHeartState extends State<FavPulseHeart>
   @override
   void initState() {
     super.initState();
+    // v16.53.1: نفس عيب initState أعلاه — المدة تُضبط في didChangeDependencies
     _c = AnimationController(
       vsync: this,
-      duration: A2ZMotion.durationOf(context, A2ZMotion.base),
+      duration: A2ZMotion.base,
       lowerBound: 0,
       upperBound: 1,
     );
@@ -95,6 +102,12 @@ class _FavPulseHeartState extends State<FavPulseHeart>
       ),
       TweenSequenceItem(tween: Tween(begin: 1.12, end: 1.0), weight: 25),
     ]).animate(_c);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _c.duration = A2ZMotion.durationOf(context, A2ZMotion.base);
   }
 
   @override

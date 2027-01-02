@@ -439,7 +439,7 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'حذف',
+                  tooltip: 'حذف الوحدة',
                   icon: Icon(
                     Icons.close_rounded,
                     size: 18,
@@ -553,7 +553,7 @@ class _MethodSetupFieldsState extends State<MethodSetupFields> {
             ),
           ),
           IconButton(
-            tooltip: 'حذف',
+            tooltip: 'حذف الإضافة',
             icon: Icon(
               Icons.close_rounded,
               size: 18,

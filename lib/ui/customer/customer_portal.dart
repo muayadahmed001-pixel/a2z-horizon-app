@@ -594,7 +594,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                               Padding(
                                 padding: const EdgeInsets.only(right: 8),
                                 child: Tooltip(
-                                  message: 'تحديث الرصيد من الخادم',
+                                  message: 'تحديث الرصيد',
                                   child: InkWell(
                                     onTap: () async {
                                       final r = await context
@@ -665,7 +665,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                               Text(
                                 noPockets
                                     ? 'رصيدك الحالي'
-                                    : 'رصيدك الحالي (${activePocket?.currency == 'YER' ? 'YER-N' : (activePocket?.currency ?? '—')})',
+                                    : 'رصيدك الحالي (${activePocket?.currency == 'YER' ? 'ر.ي — شبكة' : (activePocket?.currency ?? '—')})',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(

@@ -5,7 +5,6 @@
 // ============================================================
 
 import 'dart:async';
-import '../../data/server_orders_sync.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/format.dart';
@@ -722,16 +721,13 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
         _completedAllOrders = (d is Map && d['orders'] is List)
             ? (d['orders'] as List).whereType<Order>().toList()
             : [if (ord != null) ord];
-        _completedGrandTotal =
-            (d is Map && d['total'] is int) ? (d['total'] as int) : ((ord?.total ?? 0) + (ord?.deliveryFee ?? 0));
+        _completedGrandTotal = _paidGrandTotal(d, ord);
         _submitting = false;
       });
       app.bump();
-        // v16.53.0 (موافقة العClient): رفع الطلب للخادم — يراه التاجر والكابتن من أي جهاز
-        unawaited(ServerOrdersSync.upload(app.repo,
-                orders: _completedAllOrders, customerPhone: me.phone)
-            .then((r) {
-          if (r != null && r['ok'] == true) app.bump();
+        // v16.53.0 (موافقة العميل): رفع الطلب للخادم — يراه التاجر والكابتن من أي جهاز
+        unawaited(app.syncOrdersUp(_completedAllOrders).then((ok) {
+          if (ok) app.bump();
         }));
     } catch (e) {
       if (!mounted) return;
@@ -740,6 +736,18 @@ class _CustomerCheckoutViewState extends State<CustomerCheckoutView> {
         _submitting = false;
       });
     }
+  }
+
+  /// المبلغ المدفوع فعلاً — لعقدَي المحرك المختلفين:
+  /// • متاجر متعددة: `total` كلي شامل أجرة المكتب (أول طلب يحملها).
+  /// • متجر واحد: `total` قيمة الأصناف بعد الخصم والأجرة في `deliveryFee` وحدها.
+  /// v16.53.1 (كشفه اختبار C3): قراءة `total` وحده كانت تُسقط الأجرة من الإيصال.
+  static int _paidGrandTotal(dynamic d, Order? ord) {
+    if (d is Map && d['orders'] is List) return (d['total'] as int?) ?? 0;
+    if (d is Map && d['total'] is int) {
+      return (d['total'] as int) + ((d['deliveryFee'] as int?) ?? 0);
+    }
+    return (ord?.total ?? 0) + (ord?.deliveryFee ?? 0);
   }
 
   void _openMapPicker() {

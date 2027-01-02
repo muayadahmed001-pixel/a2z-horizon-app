@@ -1068,9 +1068,9 @@ class _WifiCatalogScreenState extends State<WifiCatalogScreen> {
                           padding: const EdgeInsets.only(left: 6),
                           child: Tooltip(message: 'أُنشئت قبل آخر مراجعة اعتماد — أعد حفظها لتحديثها', child: Icon(Icons.history_rounded, size: 15, color: A2Z.warnOf(context))),
                         ),
-                      IconButton(icon: Icon(Icons.edit_rounded, size: 18, color: _kRoyal), onPressed: () => _openForm(p)),
+                      IconButton(tooltip: 'تعديل الباقة', icon: Icon(Icons.edit_rounded, size: 18, color: _kRoyal), onPressed: () => _openForm(p)),
                       if (p['draftEnabled'] == true)
-                        IconButton(icon: Icon(Icons.block_rounded, size: 18, color: A2Z.destructiveOf(context)), onPressed: () => _disable(p)),
+                        IconButton(tooltip: 'تعطيل الباقة', icon: Icon(Icons.block_rounded, size: 18, color: A2Z.destructiveOf(context)), onPressed: () => _disable(p)),
                     ],
                   ),
                   const SizedBox(height: 3),
@@ -2000,8 +2000,8 @@ class _DeliveryZonesScreenState extends State<DeliveryZonesScreen> {
                   Row(
                     children: [
                       Expanded(child: Text('${z['zoneCode']} — ${z['city']}', style: const TextStyle(fontFamily: 'A2Z', fontSize: 12.5, fontWeight: FontWeight.w700))),
-                      IconButton(icon: Icon(Icons.edit_rounded, size: 18, color: _kRoyal), onPressed: () => _openForm(z)),
-                      IconButton(icon: Icon(Icons.block_rounded, size: 18, color: A2Z.destructiveOf(context)), onPressed: () => _disable(z)),
+                      IconButton(tooltip: 'تعديل المنطقة', icon: Icon(Icons.edit_rounded, size: 18, color: _kRoyal), onPressed: () => _openForm(z)),
+                      IconButton(tooltip: 'تعطيل المنطقة', icon: Icon(Icons.block_rounded, size: 18, color: A2Z.destructiveOf(context)), onPressed: () => _disable(z)),
                     ],
                   ),
                   const SizedBox(height: 3),

@@ -106,7 +106,7 @@ class _ExchangeTabState extends State<_ExchangeTab> {
   static const List<({String code, String name})> _extraCurrencies = [
     (code: 'AED', name: 'درهم إماراتي'),
     (code: 'KWD', name: 'دينار كويتي'),
-    (code: 'YER-N', name: 'ريال يمني جديد'),
+    (code: 'YER-N', name: 'ريال يمني (شبكة)'),
     (code: 'EGP', name: 'جنيه مصري'),
   ];
 

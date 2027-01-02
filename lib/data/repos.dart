@@ -3035,12 +3035,36 @@ class Repo {
   }) async {
     final d = await db;
     try {
-      final code = (o['orderNumber'] ?? o['orderNo'] ?? o['id'] ?? remoteId).toString();
-      final status = (o['status'] ?? 'PENDING').toString().toUpperCase();
+      // v16.53.1: كود الجهاز (code) مقدَّم — طلبات المرآة المرفوعة من الجهاز
+      final code = (o['code'] ?? o['orderNumber'] ?? o['orderNo'] ?? o['id'] ?? remoteId).toString();
+      final status = _wireToLocalStatus((o['status'] ?? 'PENDING').toString().toUpperCase());
       final totalMinor = Money.parseCur((o['total'] ?? '0').toString(), cur: (o['currency'] ?? 'YER').toString());
       final localId = remoteHash(remoteId);
       final customerName = (o['customerName'] ?? 'زبون').toString();
       final customerPhone = (o['customerPhone'] ?? '').toString();
+
+      // v16.53.1: طلب وُلد على هذا الجهاز ورُفع للخادم (نفس الكود) — نربط خريطة
+      // البعيد بالصف المحلي القائم بدل نسخة ظل مكررة، ونأخذ حالة الخادم ما لم
+      // يكن الجهاز قد أنهى الطلب محلياً (إلغاء/تسليم أحدث مما يعرفه الخادم).
+      final byCode = await d.query('orders', where: 'code = ?', whereArgs: [code], limit: 1);
+      if (byCode.isNotEmpty) {
+        final lid = byCode.first['id'] as int;
+        final localStatus = (byCode.first['status'] as String? ?? '');
+        const terminal = {'CANCELLED', 'DELIVERED'};
+        if (!terminal.contains(localStatus) && localStatus != status) {
+          await d.update('orders',
+              {'status': status, 'stage': serverStatusToStage(status), 'updatedAt': DateTime.now().toIso8601String()},
+              where: 'id = ?', whereArgs: [lid]);
+        }
+        await d.insert('remote_orders', {
+          'remoteId': remoteId,
+          'localOrderId': lid,
+          'storeId': (o['storeId'] ?? '').toString(),
+          'status': status,
+          'updatedAt': DateTime.now().toIso8601String(),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+        return;
+      }
 
       // ظل الزبون المحلي — إن كان رقمه يطابق مستخدماً محلياً نعيد استخدامه
       // (سيناريو التاجر والزبون على نفس الجهاز)، وإلا ننشئ ظلاً حتى تُعرض
@@ -3209,6 +3233,25 @@ class Repo {
     final localId = rows.first['localOrderId'] as int;
     await d.update('orders', {'status': status, 'stage': serverStatusToStage(status), 'updatedAt': now}, where: 'id = ?', whereArgs: [localId]);
     await d.update('remote_orders', {'status': status, 'updatedAt': now}, where: 'remoteId = ?', whereArgs: [remoteId]);
+  }
+
+  /// v16.53.1: طلب محلي بكوده — لربط مرآة الخادم وترتيب الاسترداد
+  Future<Order?> orderByCode(String code) async {
+    final d = await db;
+    final rows = await d.query('orders', where: 'code = ?', whereArgs: [code], limit: 1);
+    return rows.isEmpty ? null : Order.fromMap(rows.first);
+  }
+
+  /// v16.53.1: ربط طلب محلي رُفع للخادم بمعرفه البعيد — إجراءاته تُنفَّذ على الخادم
+  Future<void> linkRemoteOrder(int localOrderId, String remoteId, {String status = ''}) async {
+    final d = await db;
+    await d.insert('remote_orders', {
+      'remoteId': remoteId,
+      'localOrderId': localOrderId,
+      'storeId': '',
+      'status': status,
+      'updatedAt': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<Order> order(int id) async {
@@ -6257,4 +6300,19 @@ class OpResultX {
   final String message;
   final int? entityId; // v16.14: معرف الصف المُنشأ (منتج/تشكيلة) للحفظ المتسلسل
   OpResultX(this.ok, this.message, {this.entityId});
+}
+
+/// v16.53.1: حالة الطلب على السلك/التخزين الخادمي → حالة المحرك المحلي
+/// (المحرك لا يعرف ACCEPTED/REJECTED)
+String _wireToLocalStatus(String s) {
+  switch (s) {
+    case 'ACCEPTED':
+    case 'CONFIRMED':
+      return 'CONFIRMED';
+    case 'REJECTED':
+    case 'CANCELLED':
+      return 'CANCELLED';
+    default:
+      return s;
+  }
 }

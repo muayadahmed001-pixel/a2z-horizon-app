@@ -2,6 +2,7 @@
 // A2Z HORIZON — حالة التطبيق (الجلسة + السلة + الإشعارات + التحديث)
 // متكامل مع الواجهة الخلفية Next.js REST API عبر ApiClient
 // ============================================================
+import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show WidgetsBinding, WidgetsBindingObserver, AppLifecycleState;
@@ -16,6 +17,7 @@ import '../core/network/api_client.dart';
 import '../core/network/api_config.dart';
 import '../core/network/api_exception.dart';
 import '../core/network/endpoints.dart';
+import '../data/server_orders_sync.dart';
 import '../core/platform_web.dart';
 import '../core/server_meta.dart';
 import '../data/db.dart';
@@ -1125,6 +1127,108 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   // ============================================================
+  // v16.53.1 (موافقة العميل 02/01): رفع طلبات محرك الجهاز إلى الخادم.
+  // المحرك المحلي ينفّذ المال، والخادم يعكس (مرآة) — الرفع idempotent بكود
+  // الطلب وقيود المحفظة بمراجع فريدة لا تُطبَّق مرتين. ما فشل رفعه يبقى في
+  // طابور على الجهاز ويُعاد عند عودة الاتصال — لا يضيع قيد مال.
+  // ============================================================
+  static const String _pendingUploadsKey = 'a2z_orders_pending_upload';
+
+  Future<List<Map<String, dynamic>>> _pendingUploads() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = jsonDecode(prefs.getString(_pendingUploadsKey) ?? '[]');
+      return list is List
+          ? list.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList()
+          : <Map<String, dynamic>>[];
+    } catch (_) {
+      return <Map<String, dynamic>>[];
+    }
+  }
+
+  Future<void> _savePendingUploads(List<Map<String, dynamic>> items) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_pendingUploadsKey, jsonEncode(items));
+    } catch (_) {}
+  }
+
+  /// يرفع طلبات محلية للخادم. [status]/[refund] لحالة الإلغاء واسترداده.
+  /// يعيد true فقط حين يؤكد الخادم الاستلام.
+  Future<bool> syncOrdersUp(List<Order> orders, {String? status, bool refund = false}) async {
+    if (me == null || orders.isEmpty) return false;
+    bool ok = false;
+    try {
+      final res = await ServerOrdersSync.upload(repo,
+          orders: orders, customerPhone: me!.phone, status: status, refund: refund);
+      ok = res != null && res['ok'] == true;
+      if (ok) {
+        // خريطة البعيد: إجراءات هذا الطلب (تأكيد/إلغاء/تسليم) تُنفَّذ على الخادم
+        for (final e in ((res['orders'] as List?) ?? const [])) {
+          if (e is! Map) continue;
+          final code = (e['code'] ?? '').toString();
+          final rid = (e['orderId'] ?? '').toString();
+          if (code.isEmpty || rid.isEmpty) continue;
+          final local = await repo.orderByCode(code);
+          if (local != null) {
+            await repo.linkRemoteOrder(local.id, rid, status: (status ?? local.status).toUpperCase());
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('syncOrdersUp error: $e');
+    }
+    // الطابور: يُفرَّغ منه ما نجح ويُحفظ فيه ما تعذَّر حتى لا يضيع قيد مال
+    final pending = (await _pendingUploads())
+        .where((m) => !orders.any((o) => o.code == m['code']))
+        .toList();
+    if (!ok) {
+      pending.addAll(orders.map((o) => {'code': o.code, 'status': status, 'refund': refund}));
+    }
+    await _savePendingUploads(pending);
+    return ok;
+  }
+
+  Future<void> _flushPendingUploads() async {
+    final pending = await _pendingUploads();
+    if (pending.isEmpty) return;
+    for (final m in List<Map<String, dynamic>>.from(pending)) {
+      final local = await repo.orderByCode((m['code'] ?? '').toString());
+      if (local == null) {
+        pending.remove(m);
+        continue;
+      }
+      final ok = await syncOrdersUp([local], status: m['status'] as String?, refund: m['refund'] == true);
+      if (ok) pending.remove(m);
+      if (!ok) break; // الخادم يرفض أو غير متاح — تُعاد المحاولة لاحقاً
+    }
+    await _savePendingUploads(pending);
+  }
+
+  /// v16.53.1: قائمة المتجر الجديدة تعيد المبالغ أعداداً صحيحة بالهللة،
+  /// بينما يقرأ upsertServerOrder نصوصاً عشرية بوحدات الريال — تحويل موحّد.
+  static Map<String, dynamic> _serverOrderHalalasToDecimal(Map<String, dynamic> o) {
+    String major(dynamic v) {
+      if (v is num) {
+        final n = v.round();
+        return '${n ~/ 100}.${(n % 100).abs().toString().padLeft(2, '0')}';
+      }
+      return v.toString();
+    }
+    final out = Map<String, dynamic>.from(o);
+    for (final k in ['total', 'deliveryFee', 'subtotal']) {
+      if (out[k] != null) out[k] = major(out[k]);
+    }
+    if (out['items'] is List) {
+      out['items'] = [
+        for (final it in (out['items'] as List))
+          if (it is Map) {...it, 'price': major(it['price']), 'lineTotal': major(it['lineTotal'])}
+      ];
+    }
+    return out;
+  }
+
+  // ============================================================
   // مزامنة طلبات الخادم إلى محرك الجهاز (P0)
   // بوابة التاجر/الكابتن/نقطة البيع تقرأ من SQLite المحلية؛ الطلبات التي
   // يُنشئها الخادم (بوابة الويب أو جهاز آخر) كانت تصل إشعاراتها فقط. الآن
@@ -1135,6 +1239,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _syncServerOrdersFromApi() async {
     if (me == null) return;
     if (!serverOnline) return;
+    await _flushPendingUploads();
     int changed = 0;
     try {
       // 1) طلبات متاجر التاجر (مالك/مشرف) — عبر معرفات المتاجر البعيدة الحية
@@ -1164,6 +1269,27 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                   );
                   changed++;
                 }
+              }
+              // v16.53.1: طلبات أجهزة العملاء المرفوعة (مرآة) — قائمة المتجر الجديدة
+              try {
+                final nr = await ApiClient.instance.get('${Endpoints.marketOrders}?storeId=$remoteStoreId');
+                final nList = nr['orders'];
+                if (nr['ok'] == true && nList is List) {
+                  for (final o in nList) {
+                    if (o is! Map) continue;
+                    final rid = (o['id'] ?? '').toString();
+                    if (rid.isEmpty) continue;
+                    await repo.upsertServerOrder(
+                      remoteId: rid,
+                      localStoreId: localStoreId,
+                      merchantUserId: me!.id,
+                      o: _serverOrderHalalasToDecimal(Map<String, dynamic>.from(o)),
+                    );
+                    changed++;
+                  }
+                }
+              } catch (e) {
+                debugPrint('market orders (mirror) sync error: $e');
               }
             }
           }
@@ -1209,6 +1335,48 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         } catch (e) {
           debugPrint('driver queue sync error: $e');
         }
+      }
+
+      // 3) v16.53.1: طلبات العميل نفسه (orders-my) — تحديث حالات طلبات هذا الجهاز
+      //    من الخادم (قبول التاجر من جهاز آخر)، وإظهار طلبات أجهزته الأخرى،
+      //    ومعالجة رفض/إلغاء الطرف الآخر: جهاز صاحب المال يسترد محلياً ثم يرفع قيد الاسترداد.
+      try {
+        final res = await ApiClient.instance.get(Endpoints.myOrders);
+        final list = res['orders'];
+        if (res['ok'] == true && list is List) {
+          for (final o in list) {
+            if (o is! Map) continue;
+            final rid = (o['id'] ?? '').toString();
+            if (rid.isEmpty) continue;
+            final code = (o['code'] ?? o['orderNumber'] ?? '').toString();
+            final serverStatus = (o['status'] ?? '').toString().toUpperCase();
+            if (code.isNotEmpty && serverStatus == 'CANCELLED') {
+              final local = await repo.orderByCode(code);
+              if (local != null &&
+                  local.customerId == me!.id &&
+                  (local.status == OrderStatus.pending || local.status == OrderStatus.confirmed)) {
+                final r = await orders.cancelByCustomer(userId: me!.id, orderId: local.id);
+                if (r.ok) {
+                  if (local.paymentMethod == 'WALLET') {
+                    final fresh = await repo.order(local.id);
+                    await syncOrdersUp([fresh], status: 'CANCELLED', refund: true);
+                  }
+                  changed++;
+                }
+              }
+            }
+            final sid = (o['storeId'] ?? ((o['store'] is Map) ? (o['store'] as Map)['id'] : '') ?? '').toString();
+            await repo.upsertServerOrder(
+              remoteId: rid,
+              localStoreId: int.tryParse(sid) ?? sid.hashCode.abs(),
+              merchantUserId: 0,
+              o: Map<String, dynamic>.from(o),
+            );
+            changed++;
+          }
+        }
+      } catch (e) {
+        debugPrint('orders-my sync error: $e');
       }
 
       if (changed > 0) notifyListeners();

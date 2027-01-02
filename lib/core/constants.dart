@@ -170,7 +170,7 @@ class Ops {
     gift: 'إهداء',
     familyFund: 'تغذية عائلية',
     familyWithdraw: 'سحب رب الأسرة',
-    purchase: 'تسوق',
+    purchase: 'شراء',
     metalBuy: 'شراء معدن',
     metalSell: 'بيع معدن',
     exchange: 'تبديل عملة',
