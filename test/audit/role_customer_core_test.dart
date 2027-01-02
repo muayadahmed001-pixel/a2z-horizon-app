@@ -228,7 +228,9 @@ void main() {
       fp0,
       reason: 'تبديل العرض لا يغيّر القاعدة',
     );
-    await tapAt(t, find.text('YER-N').first);
+    // v16.53.7: شريحة الجيب تعرض «ر.ي (شبكة)» بدل «YER-N» (دين P3-8 —
+    // تسمية واجهة تغيرت عمداً، التوكيد يتبع النص الجديد)
+    await tapAt(t, find.text('ر.ي (شبكة)').first);
     await showsOneOf('YER', 'العودة إلى الريال تعيد رصيده');
     expect(d.app.activePocketCurrency, 'YER');
 

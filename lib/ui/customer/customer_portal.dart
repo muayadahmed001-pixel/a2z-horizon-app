@@ -815,8 +815,10 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                               final sel = idx == _activePocketIdx;
                               // v16.9.12 (REQ العميل): أيقونات فلاتر بدل إيموجي الأعلام —
                               // رمز العملة النصي يكفي دون أي إيموجي
+                              // v16.53.7 (دين P3-8): «YER-N» غامضة للمستخدم —
+                              // «ر.ي (شبكة)» اتساقاً مع شاشة السوق ورأس الرصيد
                               final label = p.currency == 'YER'
-                                  ? 'YER-N'
+                                  ? 'ر.ي (شبكة)'
                                   : p.currency!;
                               return Semantics(
                                 button: true,

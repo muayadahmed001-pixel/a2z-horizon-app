@@ -1694,6 +1694,11 @@ class _DirectOpCardState extends State<_DirectOpCard> {
                   flex: 2,
                   child: DropdownButtonFormField<String>(
                     initialValue: _currency,
+                    // v16.53.7 (دين IX1 02/01): المنسدل المغلق كان يرسم نص العنصر
+                    // المحدد بعرضه الذاتي داخل Row بلا Flexible في خانة InputDecorator
+                    // فيفيض يميناً (68px على جوال 390) — isExpanded يقيّد النص بعرض
+                    // الحقل، وellipsis يبقيه سطراً واحداً بدل الالتفاف/الفيض
+                    isExpanded: true,
                     decoration: InputDecoration(
                       labelText: 'العملة',
                       prefixIcon: const Icon(Icons.currency_exchange_rounded, size: 20),
@@ -1702,7 +1707,15 @@ class _DirectOpCardState extends State<_DirectOpCard> {
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
                     ),
                     items: Currencies.all
-                        .map((c) => DropdownMenuItem(value: c, child: Text('${Currencies.nameOf(c)} ($c)', style: const TextStyle(fontSize: 12.5))))
+                        .map((c) => DropdownMenuItem(
+                              value: c,
+                              child: Text(
+                                '${Currencies.nameOf(c)} ($c)',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12.5),
+                              ),
+                            ))
                         .toList(),
                     onChanged: (v) => setState(() => _currency = v ?? 'YER'),
                   ),
@@ -2069,6 +2082,9 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
               Expanded(
                 child: DropdownButtonFormField<String>(
                   initialValue: _currency,
+                  // v16.53.7 (دين IX1 02/01): نفس فيض حقل العملة أعلاه — المنسدل
+                  // المغلق بلا قيد عرض يفيض في خانة InputDecorator على الهواتف
+                  isExpanded: true,
                   decoration: InputDecoration(
                     labelText: 'العملة',
                     filled: true,
@@ -2076,7 +2092,15 @@ class _SettleRequestCardState extends State<_SettleRequestCard> {
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
                   ),
                   items: Currencies.all
-                      .map((c) => DropdownMenuItem(value: c, child: Text('${Currencies.nameOf(c)} ($c)', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5))))
+                      .map((c) => DropdownMenuItem(
+                            value: c,
+                            child: Text(
+                              '${Currencies.nameOf(c)} ($c)',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+                            ),
+                          ))
                       .toList(),
                   onChanged: (v) => setState(() => _currency = v ?? 'YER'),
                 ),
