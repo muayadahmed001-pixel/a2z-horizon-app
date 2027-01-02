@@ -1253,29 +1253,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// v16.53.1: قائمة المتجر الجديدة تعيد المبالغ أعداداً صحيحة بالهللة،
-  /// بينما يقرأ upsertServerOrder نصوصاً عشرية بوحدات الريال — تحويل موحّد.
-  static Map<String, dynamic> _serverOrderHalalasToDecimal(Map<String, dynamic> o) {
-    String major(dynamic v) {
-      if (v is num) {
-        final n = v.round();
-        return '${n ~/ 100}.${(n % 100).abs().toString().padLeft(2, '0')}';
-      }
-      return v.toString();
-    }
-    final out = Map<String, dynamic>.from(o);
-    for (final k in ['total', 'deliveryFee', 'subtotal']) {
-      if (out[k] != null) out[k] = major(out[k]);
-    }
-    if (out['items'] is List) {
-      out['items'] = [
-        for (final it in (out['items'] as List))
-          if (it is Map) {...it, 'price': major(it['price']), 'lineTotal': major(it['lineTotal'])}
-      ];
-    }
-    return out;
-  }
-
   // ============================================================
   // مزامنة طلبات الخادم إلى محرك الجهاز (P0)
   // بوابة التاجر/الكابتن/نقطة البيع تقرأ من SQLite المحلية؛ الطلبات التي
@@ -1331,7 +1308,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
                       remoteId: rid,
                       localStoreId: localStoreId,
                       merchantUserId: me!.id,
-                      o: _serverOrderHalalasToDecimal(Map<String, dynamic>.from(o)),
+                      o: Map<String, dynamic>.from(o),
                     );
                     changed++;
                   }
