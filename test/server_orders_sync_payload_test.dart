@@ -100,16 +100,23 @@ void main() {
         reason: 'مجموع القيود = المجموع الكلي المخصوم محلياً بالسالب');
     expect(journals.map((j) => j['ref']).toSet().length, journals.length, reason: 'مراجع فريدة');
     expect(journals.every((j) => j['amount'] is int), isTrue, reason: 'أعداد صحيحة بالهللة');
+    expect(debit.every((o) => ((o['deliveryPin'] ?? '') as String).isNotEmpty), isTrue,
+        reason: 'رمز تسليم الكابتن يصل للخادم (مراجعة #6)');
+    expect(journals.every((j) => (j['ref'] as String).contains('777000211')), isTrue,
+        reason: 'المراجع تشمل هاتف الحساب (مراجعة #4: منع تصادم الأجهزة)');
 
-    // ---------- الاسترداد ----------
+    // ---------- الاسترداد (v16.53.2: يحمل الخصم + الاسترداد معاً) ----------
     final refund = await ServerOrdersSync.buildPayload(repo,
         orders: orders, customerPhone: '777000211', status: 'CANCELLED', refund: true);
     expect(refund.every((o) => o['status'] == 'CANCELLED'), isTrue);
     final rj = refund.expand((o) => (o['journal'] as List).cast<Map<String, dynamic>>()).toList();
-    expect(rj.fold<int>(0, (s, j) => s + (j['amount'] as int)), grand,
-        reason: 'الاسترداد يعيد بالضبط ما خُصم');
-    expect(rj.every((j) => j['kind'] == 'ORDER_REFUND' && (j['amount'] as int) > 0), isTrue);
-    expect(rj.map((j) => j['ref']).toSet().intersection(journals.map((j) => j['ref']).toSet()), isEmpty,
-        reason: 'مراجع الاسترداد مختلفة عن مراجع الخصم — لا يلغي أحدهما الآخر');
+    expect(rj.fold<int>(0, (s, j) => s + (j['amount'] as int)), 0,
+        reason: 'صافي حمولة الإلغاء صفر: خصم مضمّن + استرداد مطابق — لا ائتمان بلا مقابل');
+    final refundEntries = rj.where((j) => j['kind'] == 'ORDER_REFUND').toList();
+    expect(refundEntries.fold<int>(0, (s, j) => s + (j['amount'] as int)), grand,
+        reason: 'قيد الاسترداد وحده يعيد بالضبط ما خُصم');
+    expect(rj.where((j) => (j['amount'] as int) < 0).length, journals.length,
+        reason: 'قيود الخصم نفسها مضمّنة (تُتجاهل بالمرجع إن كانت مطبقة)');
+    expect(rj.map((j) => j['ref']).toSet().length, rj.length, reason: 'مراجع فريدة');
   });
 }

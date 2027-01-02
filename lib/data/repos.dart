@@ -3131,7 +3131,11 @@ class Repo {
           'paymentMethod': payMethod,
           'status': status,
           'stage': serverStage,
-          'deliveryPin': '1234',
+          // v16.53.2 (مراجعة مستقلة #6): رمز التسليم الحقيقي من الخادم إن
+          // وصلك (طلبات المرآة ترفعه) — 1234 احتياط الطلبات الخادمية القديمة فقط.
+          'deliveryPin': ((o['deliveryPin'] ?? '') as dynamic).toString().isNotEmpty
+              ? (o['deliveryPin'] ?? '').toString()
+              : '1234',
           'orderType': 'DELIVERY',
           'address': (o['address'] ?? '').toString(),
           'note': '',
@@ -3252,6 +3256,16 @@ class Repo {
       'status': status,
       'updatedAt': DateTime.now().toIso8601String(),
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// v16.53.2: هل لهذا الطلب قيد خصم محلي؟ (تمييز الجهاز الذي أنشأ الطلب
+  /// ونفّذ خصمه — قبل أي استرداد نازل من الخادم)
+  Future<bool> hasOrderDebitJournal(int orderId) async {
+    final d = await db;
+    final rows = await d.rawQuery(
+        "SELECT COUNT(*) AS n FROM journal_entries WHERE refType = 'ORDER' AND refId = ? AND amount < 0 LIMIT 1",
+        [orderId]);
+    return ((rows.first['n'] as num?) ?? 0) > 0;
   }
 
   Future<Order> order(int id) async {

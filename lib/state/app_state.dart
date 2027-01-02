@@ -1133,6 +1133,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // طابور على الجهاز ويُعاد عند عودة الاتصال — لا يضيع قيد مال.
   // ============================================================
   static const String _pendingUploadsKey = 'a2z_orders_pending_upload';
+  Future<void> _queueOps = Future.value();
 
   Future<List<Map<String, dynamic>>> _pendingUploads() async {
     try {
@@ -1155,12 +1156,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// يرفع طلبات محلية للخادم. [status]/[refund] لحالة الإلغاء واسترداده.
   /// يعيد true فقط حين يؤكد الخادم الاستلام.
+  /// v16.53.2 (مراجعة مستقلة #1/#2/#9/#10): الطابور لكل «حدث» لا لكل كود —
+  /// إلغاء طلب لم يُرفع خصمه بعد لا يُسقطه؛ التعديلات على الطابور متسلسلة
+  /// (لا ضياع تحديث بين رفع متزامن وتفريغ)؛ مدخل فاشل يُحاول 5 مرات ثم
+  /// يُسقط بتحذير فلا يجمّد الطابور؛ ولا يُرفع مدخل بحساب غير صاحبه.
   Future<bool> syncOrdersUp(List<Order> orders, {String? status, bool refund = false}) async {
-    if (me == null || orders.isEmpty) return false;
+    final phone = me?.phone ?? '';
+    if (phone.isEmpty || orders.isEmpty) return false;
     bool ok = false;
     try {
       final res = await ServerOrdersSync.upload(repo,
-          orders: orders, customerPhone: me!.phone, status: status, refund: refund);
+          orders: orders, customerPhone: phone, status: status, refund: refund);
       ok = res != null && res['ok'] == true;
       if (ok) {
         // خريطة البعيد: إجراءات هذا الطلب (تأكيد/إلغاء/تسليم) تُنفَّذ على الخادم
@@ -1178,31 +1184,73 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     } catch (e) {
       debugPrint('syncOrdersUp error: $e');
     }
-    // الطابور: يُفرَّغ منه ما نجح ويُحفظ فيه ما تعذَّر حتى لا يضيع قيد مال
-    final pending = (await _pendingUploads())
-        .where((m) => !orders.any((o) => o.code == m['code']))
-        .toList();
-    if (!ok) {
-      pending.addAll(orders.map((o) => {'code': o.code, 'status': status, 'refund': refund}));
+    // إزالة الحدث الذي نجح (وكود كامل الإلغاء: خصمه مضمن في حمولته فلا يلزم)
+    final doneKeys = orders.map((o) => _queueKey(o.code, status, refund)).toList()
+      ..addAll(refund ? orders.map((o) => _queueKey(o.code, null, false)) : <String>[]);
+    if (ok) {
+      await _mutatePendingUploads((cur) => cur.where((m) => !doneKeys.contains(_entryKey(m))).toList());
+    } else if (phone.isNotEmpty) {
+      await _mutatePendingUploads((cur) {
+        final sig = {for (final o in orders) '${o.code}|${status ?? ''}|$refund': {
+          'code': o.code, 'status': status, 'refund': refund, 'phone': phone, 'tries': 0,
+        }};
+        for (final k in sig.keys) {
+          if (!cur.any((m) => _entryKey(m) == k)) cur.add(sig[k]!);
+        }
+        return cur;
+      });
     }
-    await _savePendingUploads(pending);
     return ok;
   }
 
+  static String _queueKey(String? code, String? status, bool refund) => '$code|${status ?? ''}|$refund';
+  static String _entryKey(Map m) => '${m['code']}|${m['status'] ?? ''}|${m['refund'] == true}';
+
+  /// تعديل الطابور متسلسلاً — تحميل-تعديل-حفظ داخل سلسلة واحدة فلا يضيع
+  /// مدخل أُضيف أثناء تفريغ جارٍ (مراجعة مستقلة #2).
+  Future<void> _mutatePendingUploads(
+      FutureOr<List<Map<String, dynamic>>> Function(List<Map<String, dynamic>>) mutator) {
+    final next = _queueOps.then((_) async {
+      final cur = await _pendingUploads();
+      final out = await mutator(List<Map<String, dynamic>>.from(cur));
+      await _savePendingUploads(out);
+    });
+    // سلسلة لا تنكسر بأخطاء الماضي — لكن نُبلغ عنها
+    _queueOps = next.catchError((e) { debugPrint('pending uploads mutate error: $e'); });
+    return _queueOps;
+  }
+
   Future<void> _flushPendingUploads() async {
-    final pending = await _pendingUploads();
-    if (pending.isEmpty) return;
-    for (final m in List<Map<String, dynamic>>.from(pending)) {
+    final phone = me?.phone ?? '';
+    if (phone.isEmpty) return;
+    var pending = (await _pendingUploads())
+        .where((m) => m['phone'] == phone) // مداخل هذا الحساب فقط (مراجعة #10)
+        .toList();
+    for (var i = 0; i < pending.length; i++) {
+      final m = pending[i];
       final local = await repo.orderByCode((m['code'] ?? '').toString());
       if (local == null) {
-        pending.remove(m);
+        await _mutatePendingUploads((cur) => cur.where((x) => _entryKey(x) != _entryKey(m)).toList());
         continue;
       }
-      final ok = await syncOrdersUp([local], status: m['status'] as String?, refund: m['refund'] == true);
-      if (ok) pending.remove(m);
-      if (!ok) break; // الخادم يرفض أو غير متاح — تُعاد المحاولة لاحقاً
+      final ok = await syncOrdersUp([local],
+          status: m['status'] as String?, refund: m['refund'] == true);
+      if (ok) continue;
+      // فشل: زد المحاولات؛ بعد 5 أسقط المدخل بتحذير (مراجعة #9 — لا تجميد)
+      final tries = ((m['tries'] as num?) ?? 0) + 1;
+      if (tries >= 5) {
+        debugPrint('orders-sync: إسقاط مدخل تعذّر رفعه بعد 5 محاولات — ${m['code']}');
+        await _mutatePendingUploads((cur) => cur.where((x) => _entryKey(x) != _entryKey(m)).toList());
+        continue;
+      }
+      await _mutatePendingUploads((cur) {
+        for (final x in cur) {
+          if (_entryKey(x) == _entryKey(m)) x['tries'] = tries;
+        }
+        return cur;
+      });
+      break; // الخادم رفض/غير متاح — تُعاد المحاولة لاحقاً
     }
-    await _savePendingUploads(pending);
   }
 
   /// v16.53.1: قائمة المتجر الجديدة تعيد المبالغ أعداداً صحيحة بالهللة،
@@ -1354,6 +1402,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               final local = await repo.orderByCode(code);
               if (local != null &&
                   local.customerId == me!.id &&
+                  // v16.53.2 (مراجعة مستقلة #3): الاسترداد النازل فقط للطلب الذي
+                  // خصم هذا الجهاز (له قيد خصم محلي) — لا لنسخة ظل على جهاز آخر.
+                  await repo.hasOrderDebitJournal(local.id) &&
                   (local.status == OrderStatus.pending || local.status == OrderStatus.confirmed)) {
                 final r = await orders.cancelByCustomer(userId: me!.id, orderId: local.id);
                 if (r.ok) {
@@ -2005,6 +2056,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// تحديث الحالة العامة
   Future<void> refresh() async {
     if (me == null) return;
+    // v16.53.2 (مراجعة مستقلة #5): قيود المال المعلقة تُفرَّغ قبل أن
+    // يكتب رصيد مرآة الخادم فوق الجيب — لا تُمحى خصومات محلية.
+    if (serverOnline) await _flushPendingUploads();
     // v16.9: تسجيل الجهاز الحالي (نمط ون كاش) — غير معيق
     unawaited(ensureDeviceRegistered());
     try {
