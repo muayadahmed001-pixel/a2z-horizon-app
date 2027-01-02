@@ -2083,6 +2083,35 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       );
       if (workplaceChanged) dataVersion++;
 
+      // أدوار العمل المحلية — تُقرأ مرة هنا وتُعاد استخدامها في بناء
+      // البوابات أدناه (كانت تُقرأ هناك فقط).
+      final localMerchantRoles = await repo.merchantRoles(me!.id);
+      // v16.53.7 (موافقة العميل 03/01/2027): كتالوج الخادم العام لسوق العميل —
+      // المتاجر النشطة ومنتجاتها من النقطتين العامتين تُزامَن لقاعدة الجهاز
+      // فيراها سوق العميل بجانب المتاجر المحلية ويشتري منها بالمسار القائم
+      // (محرك الجهاز ينفذ المال ثم مرآة ServerOrdersSync تحل المتجر بالاسم).
+      // العميل النقي فقط: CLIENT بلا أدوار عمل تاجر (تاجر/مشرف/كاشير) —
+      // التاجر/الكاشير يغطيهم syncWorkplace بمتاجر أدوارهم أعلاه. فشل المزامنة
+      // صامت محكوم لا يكسر refresh، وعند تغيير فعلي يُرفع dataVersion فيعيد
+      // السوق البناء مع notifyListeners في نهاية refresh.
+      final hasMerchantStaffRole = apiMerchantRoles.any(
+            (r) => const ['OWNER', 'SUPERVISOR', 'CASHIER'].contains(r['role'] ?? ''),
+          ) ||
+          localMerchantRoles.any(
+            (r) => const ['OWNER', 'SUPERVISOR', 'CASHIER']
+                .contains((r['roleType'] ?? '').toString().toUpperCase()),
+          );
+      if (serverOnline && me!.role == Roles.client && !hasMerchantStaffRole) {
+        final publicCatalogChanged = await ServerCatalogSync.syncCustomerCatalog(
+          WorkplaceSyncContext(
+            userId: me!.id,
+            serverOnline: serverOnline,
+            merchantRoles: apiMerchantRoles,
+          ),
+        );
+        if (publicCatalogChanged) dataVersion++;
+      }
+
       // إصلاح P0 «إشعار بطلب وبوابة التاجر فارغة»: سحب طلبات الخادم إلى محرك
       // الجهاز — الإشعارات كانت تتزامن من /notify/my لكن الطلبات نفسها لم
       // تكن تُجلب من /orders/store-orders و /orders/driver-queue أبداً، فيرى
@@ -2119,7 +2148,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         // أدوار العمل من مصدرين: الخادم (merchantRoles) + قاعدة الجهاز المحلية
         // الخادم يسجل أدوار التاجر في جدول MerchantRole ولا يعين دور MERCHANT —
         // لذا الاعتماد على SQLite المحلية فقط كان يمنع فتح بوابة التاجر نهائياً
-        final mRoles = await repo.merchantRoles(me!.id);
+        final mRoles = localMerchantRoles;
         final roleTypes = <String>{
           for (final r in apiMerchantRoles) r['role'] ?? '',
           for (final r in mRoles) (r['roleType'] ?? '').toString().toUpperCase(),

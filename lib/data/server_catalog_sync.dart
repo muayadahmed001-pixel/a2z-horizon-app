@@ -80,18 +80,140 @@ class ServerCatalogSync {
     }
   }
 
+  // v16.53.7 (موافقة العميل 03/01/2027): سقف كتالوج السوق العام للعميل —
+  // الخادم لا يقدم ترقيماً على نقطة stores/products العامة (يعيد الكل)،
+  // فيُفرض الحد عند العميل: 20 متجراً × 100 منتج لكل متجر.
+  static const int _publicStoresLimit = 20;
+  static const int _publicProductsPerStoreLimit = 100;
+
+  /// v16.53.7 (موافقة العميل 03/01/2027): مزامنة كتالوج الخادم العام لسوق
+  /// العميل — المتاجر النشطة ومنتجاتها من النقطتين العامتين /market/stores
+  /// و/market/products (أي مستخدم بجلسة، والعميل لديه توكن دائماً) إلى قاعدة
+  /// الجهاز بنفس دوال upsert مكان العمل — فيراها سوق العميل (repo.stores +
+  /// repo.allMarketProducts) جنباً إلى جنب مع المتاجر المحلية ويشتري منها
+  /// بالمسار القائم: محرك الجهاز ينفذ المال ثم مرآة ServerOrdersSync تحل
+  /// المتجر بالاسم على الخادم. مخزون الخادم لا يُخصم بالمرآة (تصميم قائم).
+  ///
+  /// تُستدعى من refresh() للعميل النقي فقط (CLIENT بلا أدوار عمل تاجر) —
+  /// التاجر/الكاشير يغطيهم syncWorkplace بمتاجر أدوارهم. فشلها صامت محكوم
+  /// (لا يكسر refresh عند غياب الخادم). المتجر الغائب عن رد لاحق (أوقفه
+  /// الخادم) يُخفى محلياً كي لا يبقى متجر زومبي في السوق؛ المتاجر المحلية
+  /// والمتاجر الفرعية (BRANCH) لا تُمس.
+  /// ترجع true إذا أُدخل/تغيّر شيء فعلاً — يرفعه AppState إلى dataVersion
+  /// ويعيد notifyListeners بناء السوق.
+  static Future<bool> syncCustomerCatalog(WorkplaceSyncContext ctx) async {
+    if (!ctx.serverOnline) return false;
+    var changed = false;
+    try {
+      final res = await ApiClient.instance.get(Endpoints.stores);
+      if (res['ok'] != true || res['stores'] is! List) return false;
+      final syncedIds = <int>{};
+      var syncedCount = 0;
+      for (final s in (res['stores'] as List)) {
+        if (s is! Map) continue;
+        if (syncedCount >= _publicStoresLimit) break;
+        final rawId = (s['id'] ?? '').toString();
+        if (rawId.isEmpty) continue;
+        final lid = localId(rawId);
+        // النقطة العامة ترفع أسعار/حدود التوصيل عشرية نصاً بالريال — نفس
+        // تحويل money() لمسار التاجر ('150.00' → 15000 هللة).
+        final freeDeliveryEnabled = s['freeDeliveryEnabled'] == true;
+        final publicFields = <String, Object?>{
+          'city': (s['city'] ?? '').toString(),
+          'currency': (s['currency'] ?? 'YER').toString(),
+          'supportsMerchantDelivery':
+              s['supportsMerchantDelivery'] == true ? 1 : 0,
+          'supportsPlatformDelivery':
+              s['supportsPlatformDelivery'] == true ? 1 : 0,
+          'minFreeDelivery':
+              freeDeliveryEnabled ? money(s['freeDeliveryMinOrder']?.toString()) : 0,
+          'deliveryRadiusKm':
+              (double.tryParse((s['deliveryRadiusKm'] ?? '').toString()) ?? 15)
+                  .round(),
+        };
+        final lat = double.tryParse((s['lat'] ?? '').toString());
+        final lng = double.tryParse((s['lng'] ?? '').toString());
+        if (lat != null) publicFields['lat'] = lat;
+        if (lng != null) publicFields['lng'] = lng;
+        final isActive = s['isActive'] != false && s['isOpen'] != false;
+        changed = await _upsertStaffStore(
+              ctx: ctx,
+              id: lid,
+              name: (s['name'] ?? 'متجر').toString(),
+              category: (s['activityType'] ?? '').toString(),
+              status: isActive ? 'ACTIVE' : 'SUSPENDED',
+              isOpen: isActive ? 1 : 0,
+              // مسار العميل: متجر سوق عام — استعلام سوق العميل (repo.stores)
+              // يفرز type='HQ' فتظهر المتاجر المزامَنة بجانب المحلية.
+              type: 'HQ',
+              publicFields: publicFields,
+            ) ||
+            changed;
+        syncedIds.add(lid);
+        syncedCount++;
+        // جهاز العميل بلا مخزون محلي — الخادم مصدر توفر المنتج (updateStock).
+        changed = await syncStoreProducts(
+              rawId,
+              lid,
+              limit: _publicProductsPerStoreLimit,
+              updateStock: true,
+            ) ||
+            changed;
+      }
+      // الاقتناء: متجر الكتالوج العام غاب عن رد الخادم (أُوقف/حُذف)؟ يُخفى
+      // محلياً — لا يبقى متجر زومبي يشتري منه العميل محلياً والمرآة تنشئ
+      // له متجر ظل على الخادم. المتاجر المحلية (remoteSynced=0) ومتاجر
+      // مكان العمل (BRANCH) خارج النطاق كلياً.
+      final d = await Db.instance();
+      final publicRows = await d.query(
+        'stores',
+        where: "remoteSynced = 1 AND type = 'HQ' AND status = 'ACTIVE'",
+      );
+      for (final row in publicRows) {
+        final id = row['id'] as int;
+        if (!syncedIds.contains(id)) {
+          await d.update(
+            'stores',
+            {'status': 'SUSPENDED', 'isOpen': 0},
+            where: 'id = ?',
+            whereArgs: [id],
+          );
+          changed = true;
+        }
+      }
+      return changed;
+    } catch (_) {
+      // الخادم غير متاح؟ الوضع المحلي يستمر كالمعتاد — بلا أي تأثير.
+      return changed;
+    }
+  }
+
   /// سحب منتجات المتجر المنشورة إلى قاعدة الجهاز (كتالوج الكاشير/التاجر).
   /// ترجع true إذا أُدخل صف جديد (منتج لم يكن موجوداً محلياً).
-  static Future<bool> syncStoreProducts(String serverStoreId, int localStoreId) async {
+  /// [limit] سقف عدد المنتجات المسحوبة (مسار العميل العام: 100 لكل متجر) —
+  /// null بلا سقف (سلوك مسار التاجر القائم).
+  /// [updateStock] هل يحدّث المخزون من الخادم عند التحديث؟ مسار التاجر لا
+  /// يفعل (جهاز التاجر مصدر حقيقة المخزون)؛ مسار كتالوج العميل يفعل لأن
+  /// جهاز العميل لا يملك مخزوناً محلياً أصلاً — الخادم هو مصدر توفر المنتج.
+  static Future<bool> syncStoreProducts(
+    String serverStoreId,
+    int localStoreId, {
+    int? limit,
+    bool updateStock = false,
+  }) async {
     var inserted = false;
     try {
       final res = await ApiClient.instance
           .get('${Endpoints.products}?storeId=$serverStoreId');
       if (res['ok'] != true || res['products'] is! List) return false;
+      var count = 0;
       for (final p in (res['products'] as List)) {
         if (p is! Map) continue;
-        final isNew = await _upsertServerProduct(p, localStoreId);
+        if (limit != null && count >= limit) break;
+        final isNew = await _upsertServerProduct(p, localStoreId,
+            updateStock: updateStock);
         inserted = inserted || isNew;
+        count++;
       }
     } catch (_) {}
     return inserted;
@@ -109,6 +231,12 @@ class ServerCatalogSync {
 
   /// إدخال/تحديث متجر موظف دون المساس بملكية صف موجود (ownerId لصاحبه).
   /// ترجع true إذا أُدخل متجر جديد أو تغيّر اسم/حالة/علامة المزامنة.
+  /// [type] نوع الصف محلياً: BRANCH لمتاجر مكان عمل الموظف (الافتراضي —
+  /// يبقى مسار التاجر كما هو)، HQ لمتاجر كتالوج السوق العام للعميل
+  /// (استعلام سوق العميل repo.stores يفرز type='HQ').
+  /// [publicFields] حقول سوق إضافية من نقطة العميل العامة (مدينة/عملة/
+  /// دعم التوصيل/حد التوصيل المجاني…) — تُكتب مع الإدراج والتحديث وتدخل
+  /// في كشف التغيير؛ null يترك مسار الموظف بلا أي أثر.
   static Future<bool> _upsertStaffStore({
     required WorkplaceSyncContext ctx,
     required int id,
@@ -116,6 +244,8 @@ class ServerCatalogSync {
     required String category,
     required String status,
     required int isOpen,
+    String type = 'BRANCH',
+    Map<String, Object?>? publicFields,
   }) async {
     final d = await Db.instance();
     final exists = await d.query('stores', where: 'id = ?', whereArgs: [id], limit: 1);
@@ -126,7 +256,7 @@ class ServerCatalogSync {
         'name': name,
         'category': category,
         'emoji': '🏪',
-        'type': 'BRANCH',
+        'type': type,
         'parentId': null,
         'status': status,
         'isOpen': isOpen,
@@ -136,15 +266,22 @@ class ServerCatalogSync {
         'createdAt': DateTime.now().toIso8601String(),
         // v16.47.6: متجر خادمي مؤكد — تتصدر متاجر الخادم الاختيار الافتراضي.
         'remoteSynced': 1,
+        ...?publicFields,
       });
       return true;
     }
     // موجود؟ حدّث الاسم/الحالة فقط — الملكية والحقول التشغيلية كما هي.
     final old = exists.first;
-    final changed = old['name'] != name ||
+    var changed = old['name'] != name ||
         old['status'] != status ||
         old['isOpen'] != isOpen ||
-        old['remoteSynced'] != 1;
+        old['remoteSynced'] != 1 ||
+        old['type'] != type;
+    if (publicFields != null) {
+      for (final e in publicFields.entries) {
+        if (old[e.key] != e.value) changed = true;
+      }
+    }
     await d.update(
       'stores',
       {
@@ -153,6 +290,8 @@ class ServerCatalogSync {
         'status': status,
         'isOpen': isOpen,
         'remoteSynced': 1,
+        'type': type,
+        ...?publicFields,
       },
       where: 'id = ?',
       whereArgs: [id],
@@ -215,8 +354,12 @@ class ServerCatalogSync {
   /// انتقائي لحقول الخادم فقط؛ حقول التاجر المحلية (القسم/الفئة/
   /// التكلفة/المورّد) لا تُمس، والتشكيلات تُحدَّث بمعرفاتها القائمة
   /// (لا حذف يعيد إدراجها فينقطع ربط سلال وطلبات قائمة بها).
+  /// [updateStock] (مسار كتالوج العميل): يحدّث المخزون من الخادم — جهاز
+  /// العميل بلا مخزون محلي فالخادم مصدر توفر المنتج. مسار التاجر يبقى
+  /// لا يمس المخزون (جهازه هو مصدر الحقيقة).
   /// ترجع true إذا أُدخل صف جديد (منتج لم يكن في قاعدة الجهاز).
-  static Future<bool> _upsertServerProduct(Map p, int localStoreId) async {
+  static Future<bool> _upsertServerProduct(Map p, int localStoreId,
+      {bool updateStock = false}) async {
     final d = await Db.instance();
     final rawId = (p['id'] ?? '').toString();
     if (rawId.isEmpty) return false;
@@ -307,9 +450,31 @@ class ServerCatalogSync {
       // المخزون (الخطوة ٢ والنشر يرفعانه للخادم) وبيع الكاشير يخصمه محلياً؛
       // إعادة كتابة المخزون الخادمي فوق الصف القائم كانت تمحو أثر المبيعات
       // المحلية عند كل إقلاع. المحتوى (أسعار/وصف/تشكيلات) يظل خادمياً.
+      // v16.53.7 (كتالوج العميل العام): جهاز العميل بلا مخزون محلي أصلاً —
+      // الخادم مصدر توفر المنتج عنده فيسحب مخزونه أيضاً (updateStock).
       final updateFields = <String, Object?>{...serverFields}..remove('stock');
-      await d.update('products', updateFields,
-          where: 'id = ?', whereArgs: [pid]);
+      if (updateStock) updateFields['stock'] = serverFields['stock'];
+      // عُرفية الكتابة: تشغيل متكرر (استطلاع refresh كل ٢٥ ثانية) بآلاف صفوف
+      // الكتالوج كان يعيد كتابة القيم نفسها في كل دورة — لا تحديث بلا فرق.
+      final row = existing.first;
+      var differs = false;
+      for (final e in updateFields.entries) {
+        final oldVal = row[e.key];
+        final newVal = e.value;
+        if (oldVal is num && newVal is num) {
+          if (oldVal.toDouble() != newVal.toDouble()) {
+            differs = true;
+            break;
+          }
+        } else if (oldVal != newVal) {
+          differs = true;
+          break;
+        }
+      }
+      if (differs) {
+        await d.update('products', updateFields,
+            where: 'id = ?', whereArgs: [pid]);
+      }
       wasNew = false;
     }
 
@@ -335,18 +500,39 @@ class ServerCatalogSync {
         'active': 1,
       };
       int? matchId;
+      Map<String, Object?>? matchRow;
       for (final ev in existingVariants) {
         final id = ev['id'] as int;
         if (matched.contains(id)) continue;
         if (_canonicalOptionsJsonOfRow(ev['optionsJson']) == canonical) {
           matchId = id;
+          matchRow = ev;
           break;
         }
       }
       if (matchId != null) {
         matched.add(matchId);
-        await d.update('product_variants', row,
-            where: 'id = ?', whereArgs: [matchId]);
+        // عُرفية الكتابة نفسها: تشكيلة بلا فرق فعلي لا تُكتب من جديد
+        var variantDiffers = false;
+        if (matchRow != null) {
+          for (final e in row.entries) {
+            final oldVal = matchRow[e.key];
+            final newVal = e.value;
+            if (oldVal is num && newVal is num) {
+              if (oldVal.toDouble() != newVal.toDouble()) {
+                variantDiffers = true;
+                break;
+              }
+            } else if (oldVal != newVal) {
+              variantDiffers = true;
+              break;
+            }
+          }
+        }
+        if (variantDiffers) {
+          await d.update('product_variants', row,
+              where: 'id = ?', whereArgs: [matchId]);
+        }
       } else {
         final newId = await d.insert('product_variants', {
           'productId': pid,
